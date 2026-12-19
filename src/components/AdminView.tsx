@@ -27,9 +27,9 @@ import { formatINR, SIZES } from '../data/seed';
 import { Brand, Category, CategoryIconKey, CategorySlug, OrderStatus, Product } from '../types/store';
 import {
   csvSafeCell,
-  fitCutoutToRailFrame,
   isSafeImageUrl,
   knockoutWhiteToHangerPng,
+  prepareHangerCutout,
   readAndResizeImageFile,
 } from '../utils/security';
 import { CategoryGarmentIcon } from './Icons';
@@ -78,6 +78,7 @@ export const AdminView: React.FC = () => {
     updateOrderStatus,
     adjustStock,
     upsertProduct,
+    deleteProduct,
     toggleProductOnRail,
     reorderRailProduct,
     updateRailSettings,
@@ -113,7 +114,9 @@ export const AdminView: React.FC = () => {
   const [convertingPhoto, setConvertingPhoto] = useState(false);
   const [convertError, setConvertError] = useState('');
   const [photoStatusMsg, setPhotoStatusMsg] = useState('');
+  const [bgTolerance, setBgTolerance] = useState(32);
   const [convertingProductId, setConvertingProductId] = useState<string | null>(null);
+  const [confirmDeleteProdId, setConfirmDeleteProdId] = useState<string | null>(null);
 
   // Category & Brand form state
   const [newCatName, setNewCatName] = useState('');
@@ -192,7 +195,10 @@ export const AdminView: React.FC = () => {
     );
   };
 
-  const handleNewPhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleNewPhotoSelect = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    forceRail = false
+  ) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
@@ -202,17 +208,19 @@ export const AdminView: React.FC = () => {
     try {
       const resized = await readAndResizeImageFile(file, 960);
       setNewProdRawPhoto(resized);
-      if (resized.hasTransparency) {
-        // Automatically trim padding & align hanger hook flush to the 3D metallic bar
-        const aligned = await fitCutoutToRailFrame(resized.dataUrl);
-        if (!isSafeImageUrl(aligned)) {
-          throw new Error('Cutout is too large to save. Try a smaller PNG or WebP.');
-        }
-        setNewProdImage(aligned);
-        setPhotoStatusMsg('Transparent cutout detected — aligned to the 3D rail hook automatically.');
+      if (forceRail) setNewProdOnRail(true);
+      const isLight = isLightColorName(newProdColor);
+      const prepared = await prepareHangerCutout(resized, isLight);
+      if (!isSafeImageUrl(prepared.dataUrl)) {
+        throw new Error('Image is too large to save. Try a smaller PNG, WebP, or JPG.');
+      }
+      setNewProdImage(prepared.dataUrl);
+      if (prepared.mode === 'transparent') {
+        setPhotoStatusMsg('Background-free cutout detected — added cleanly & aligned to the 3D rail hook.');
+      } else if (prepared.mode === 'bg-removed') {
+        setPhotoStatusMsg('Background removed automatically & aligned to the 3D rail hook. Adjust strength if needed.');
       } else {
-        setNewProdImage(resized.dataUrl);
-        setPhotoStatusMsg('Photo ready. If it has a white background, click Remove White BG (Free).');
+        setPhotoStatusMsg('Photo loaded. For best 3D rail look, upload a background-free PNG/WebP or a hanger photo on a plain white background.');
       }
     } catch (err) {
       setConvertError(err instanceof Error ? err.message : 'Unable to read photo.');
@@ -221,21 +229,23 @@ export const AdminView: React.FC = () => {
     }
   };
 
-  const handleRemoveWhiteBgNewPhoto = async () => {
+  const handleRemoveWhiteBgNewPhoto = async (toleranceOverride?: number) => {
     if (!newProdRawPhoto) return;
     setConvertingPhoto(true);
     setConvertError('');
     setPhotoStatusMsg('');
     try {
+      const tol = toleranceOverride ?? bgTolerance;
       const cutout = await knockoutWhiteToHangerPng(
         newProdRawPhoto.dataUrl,
-        isLightColorName(newProdColor)
+        isLightColorName(newProdColor),
+        tol
       );
       if (!isSafeImageUrl(cutout)) {
         throw new Error('Processed image exceeded safe storage limit. Try a smaller photo.');
       }
       setNewProdImage(cutout);
-      setPhotoStatusMsg('White background removed & hanger hook aligned to the 3D rail.');
+      setPhotoStatusMsg('Background removed & hanger hook aligned to the 3D rail.');
     } catch (err) {
       setConvertError(err instanceof Error ? err.message : 'Could not remove background.');
     } finally {
@@ -249,9 +259,9 @@ export const AdminView: React.FC = () => {
     setPhotoStatusMsg('');
     try {
       const resized = await readAndResizeImageFile(file, 960);
-      const nextImg = resized.hasTransparency
-        ? await fitCutoutToRailFrame(resized.dataUrl)
-        : resized.dataUrl;
+      const isLight = isLightColorName(prod.colorName);
+      const prepared = await prepareHangerCutout(resized, isLight);
+      const nextImg = prepared.dataUrl;
       if (!isSafeImageUrl(nextImg)) {
         throw new Error('Image exceeded safe storage limit. Try a smaller PNG/WebP/JPG.');
       }
@@ -260,7 +270,13 @@ export const AdminView: React.FC = () => {
         ...prod.gallery.filter((g) => g !== nextImg && isSafeImageUrl(g)),
       ].slice(0, 6);
       upsertProduct({ ...prod, image: nextImg, gallery: nextGallery });
-      setPhotoStatusMsg(`Updated photo for ${prod.name}${resized.hasTransparency ? ' (aligned to 3D rail hook).' : '.'}`);
+      if (prepared.mode === 'transparent') {
+        setPhotoStatusMsg(`Replaced ${prod.name} with your BG-free cutout (hook aligned to 3D rail).`);
+      } else if (prepared.mode === 'bg-removed') {
+        setPhotoStatusMsg(`Removed background from ${prod.name} & updated on 3D rail.`);
+      } else {
+        setPhotoStatusMsg(`Updated photo for ${prod.name}.`);
+      }
     } catch (err) {
       setConvertError(err instanceof Error ? err.message : 'Photo upload failed.');
     } finally {
@@ -268,7 +284,7 @@ export const AdminView: React.FC = () => {
     }
   };
 
-  const handleCreateProduct = (e: React.FormEvent) => {
+  const handleCreateProduct = (e: React.FormEvent, forceOnRail?: boolean) => {
     e.preventDefault();
     if (!newProdName.trim()) return;
     const brand = brands.find((b) => b.id === newProdBrand) ?? brands[0];
@@ -305,7 +321,7 @@ export const AdminView: React.FC = () => {
       featured: true,
       newArrival: true,
       active: true,
-      onRail: newProdOnRail,
+      onRail: forceOnRail ?? newProdOnRail,
       railOrder: railProducts.length,
       variants: SIZES.map((sz) => ({
         size: sz,
@@ -896,30 +912,63 @@ export const AdminView: React.FC = () => {
                     <p className="font-serif text-[20px] text-ink leading-tight">
                       {prod.name} — {prod.colorName}
                     </p>
-                    <label className="mt-1 inline-flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-bronze hover:text-ink cursor-pointer">
-                      {convertingProductId === prod.id ? (
-                        <>
-                          <Loader2 className="w-3 h-3 animate-spin" />
-                          Updating photo…
-                        </>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <label className="inline-flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-bronze hover:text-ink cursor-pointer">
+                        {convertingProductId === prod.id ? (
+                          <>
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                            Updating photo…
+                          </>
+                        ) : (
+                          <>
+                            <Upload className="w-3 h-3" />
+                            Upload New Cutout / Photo
+                          </>
+                        )}
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          disabled={convertingProductId !== null}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = '';
+                            if (file) void handleUpgradeExistingPhoto(prod, file);
+                          }}
+                          className="hidden"
+                        />
+                      </label>
+                      {confirmDeleteProdId === prod.id ? (
+                        <span className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              deleteProduct(prod.id);
+                              setConfirmDeleteProdId(null);
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#991B1B] text-white text-[10px] font-semibold uppercase tracking-[0.08em] hover:bg-[#7F1D1D]"
+                          >
+                            Confirm Delete
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteProdId(null)}
+                            className="text-[10px] font-semibold uppercase tracking-[0.08em] text-taupe hover:text-ink"
+                          >
+                            Cancel
+                          </button>
+                        </span>
                       ) : (
-                        <>
-                          <Upload className="w-3 h-3" />
-                          Upload New Cutout / Photo
-                        </>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteProdId(prod.id)}
+                          aria-label={`Delete ${prod.name}`}
+                          className="inline-flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#991B1B] hover:text-[#7F1D1D]"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          Delete
+                        </button>
                       )}
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        disabled={convertingProductId !== null}
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          e.target.value = '';
-                          if (file) void handleUpgradeExistingPhoto(prod, file);
-                        }}
-                        className="hidden"
-                      />
-                    </label>
+                    </div>
                     <p className="text-[12.5px] font-semibold text-ink tabular-nums">
                       {formatINR(prod.price)}
                     </p>
@@ -991,6 +1040,208 @@ export const AdminView: React.FC = () => {
             </label>
           </div>
 
+          {/* Direct Upload Card inside 3D Rail Showcase */}
+          <form
+            onSubmit={(e) => handleCreateProduct(e, true)}
+            className="bg-ivory border border-border-warm rounded-2xl p-5 sm:p-6 space-y-5"
+          >
+            <div>
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-bronze">
+                Direct 3D Rail Upload · Free
+              </p>
+              <h2 className="mt-0.5 font-serif text-[24px] text-ink leading-tight">
+                Add Shirt Image to 3D Slideshow
+              </h2>
+              <p className="text-[12.5px] text-taupe mt-1">
+                Upload a background-free shirt-on-hanger PNG/WebP and it mounts directly onto the rail with no background. White or light studio backgrounds are stripped automatically.
+              </p>
+            </div>
+
+            <div className="grid md:grid-cols-12 gap-5 items-start">
+              {/* Live Showroom Rail Preview */}
+              <div className="md:col-span-4 flex flex-col items-center gap-3">
+                <div className="relative w-full max-w-[210px] aspect-[580/760] rounded-2xl showroom-wall border border-border-warm/80 overflow-hidden flex items-start justify-center shadow-inner">
+                  <div className="absolute inset-x-0 top-[22px] h-[5px] metallic-rail z-10" aria-hidden="true" />
+                  {newProdImage ? (
+                    <img
+                      src={newProdImage}
+                      alt="3D rail hanger preview"
+                      className="relative z-10 w-[86%] h-[88%] mt-[16px] object-contain drop-shadow-[0_18px_22px_rgba(32,26,20,0.22)]"
+                    />
+                  ) : (
+                    <div className="mt-24 px-4 text-center space-y-2">
+                      <Upload className="w-7 h-7 text-taupe/70 mx-auto" />
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-taupe">
+                        Hanger Preview
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap justify-center gap-2">
+                  <label className="h-9 px-4 rounded-xl bg-cta text-ivory text-[11px] font-semibold uppercase tracking-[0.12em] hover:bg-navy cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <Upload className="w-3.5 h-3.5" />
+                    {newProdRawPhoto ? 'Change Image' : 'Upload BG-Free Image'}
+                    <input
+                      type="file"
+                      accept="image/png,image/webp,image/jpeg"
+                      onChange={(e) => void handleNewPhotoSelect(e, true)}
+                      className="hidden"
+                    />
+                  </label>
+                  {newProdRawPhoto && !newProdRawPhoto.hasTransparency && (
+                    <button
+                      type="button"
+                      disabled={convertingPhoto}
+                      onClick={() => void handleRemoveWhiteBgNewPhoto()}
+                      className="h-9 px-3.5 rounded-xl bg-white border border-border-warm text-[11px] font-semibold uppercase tracking-[0.1em] text-ink hover:border-ink inline-flex items-center gap-1.5 disabled:opacity-45"
+                    >
+                      {convertingPhoto ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Wand2 className="w-3.5 h-3.5" />
+                      )}
+                      Remove BG
+                    </button>
+                  )}
+                </div>
+
+                {newProdRawPhoto && !newProdRawPhoto.hasTransparency && (
+                  <div className="w-full max-w-[210px] space-y-1">
+                    <div className="flex items-center justify-between text-[10.5px] font-semibold uppercase tracking-[0.1em] text-taupe">
+                      <span>BG Removal</span>
+                      <span className="tabular-nums">{bgTolerance}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={10}
+                      max={75}
+                      value={bgTolerance}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        setBgTolerance(val);
+                      }}
+                      onMouseUp={() => void handleRemoveWhiteBgNewPhoto(bgTolerance)}
+                      onTouchEnd={() => void handleRemoveWhiteBgNewPhoto(bgTolerance)}
+                      className="w-full accent-navy cursor-pointer"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setNewProdImage(newProdRawPhoto.dataUrl)}
+                      className="text-[10.5px] text-taupe hover:text-ink underline underline-offset-2"
+                    >
+                      Use original image instead
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Fields */}
+              <div className="md:col-span-8 space-y-3.5">
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <label className="block">
+                    <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-taupe">
+                      Shirt / Polo Name
+                    </span>
+                    <input
+                      required
+                      maxLength={120}
+                      placeholder="e.g. Oxford Button-Down Shirt"
+                      value={newProdName}
+                      onChange={(e) => setNewProdName(e.target.value)}
+                      className="mt-1 w-full h-10 px-3 rounded-xl bg-white border border-border-warm text-[13.5px]"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-taupe">
+                      Colour
+                    </span>
+                    <input
+                      maxLength={40}
+                      placeholder="e.g. Navy / Ivory Stripe"
+                      value={newProdColor}
+                      onChange={(e) => setNewProdColor(e.target.value)}
+                      className="mt-1 w-full h-10 px-3 rounded-xl bg-white border border-border-warm text-[13.5px]"
+                    />
+                  </label>
+                </div>
+
+                <div className="grid sm:grid-cols-3 gap-3">
+                  <label className="block">
+                    <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-taupe">
+                      Price (₹)
+                    </span>
+                    <input
+                      type="number"
+                      min={499}
+                      max={500000}
+                      value={newProdPrice}
+                      onChange={(e) => setNewProdPrice(e.target.value)}
+                      className="mt-1 w-full h-10 px-3 rounded-xl bg-white border border-border-warm text-[13.5px] tabular-nums"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-taupe">
+                      Brand Label
+                    </span>
+                    <select
+                      value={newProdBrand}
+                      onChange={(e) => setNewProdBrand(e.target.value)}
+                      className="mt-1 w-full h-10 px-2.5 rounded-xl bg-white border border-border-warm text-[13px]"
+                    >
+                      {brands.map((b) => (
+                        <option key={b.id} value={b.id}>{b.name}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-taupe">
+                      Category
+                    </span>
+                    <select
+                      value={newProdCat}
+                      onChange={(e) => setNewProdCat(e.target.value as CategorySlug)}
+                      className="mt-1 w-full h-10 px-2.5 rounded-xl bg-white border border-border-warm text-[13px]"
+                    >
+                      {sortedCategories.map((c) => (
+                        <option key={c.id} value={c.slug}>
+                          {c.name.charAt(0) + c.name.slice(1).toLowerCase()}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                {photoStatusMsg && (
+                  <p className="text-[12px] text-navy bg-[#ECFDF5]/80 border border-navy/15 rounded-xl px-3.5 py-2.5 flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    <span>{photoStatusMsg}</span>
+                  </p>
+                )}
+                {convertError && (
+                  <p className="text-[12px] text-[#991B1B] bg-[#FEE2E2]/60 border border-[#DC2626]/25 rounded-xl px-3.5 py-2.5">
+                    {convertError}
+                  </p>
+                )}
+
+                <div className="pt-1 flex flex-wrap items-center gap-3">
+                  <button
+                    type="submit"
+                    disabled={!newProdImage || convertingPhoto}
+                    className="h-11 px-7 rounded-xl bg-cta text-ivory text-[11.5px] font-semibold uppercase tracking-[0.14em] hover:bg-navy disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
+                  >
+                    Add Shirt to 3D Rail
+                  </button>
+                  <span className="text-[11.5px] text-taupe">
+                    {newProdImage
+                      ? 'Ready to mount straight onto the 3D slideshow.'
+                      : 'Upload your BG-free shirt-on-hanger image first.'}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </form>
+
           <div className="bg-ivory border border-border-warm rounded-2xl p-5 space-y-3">
             <h2 className="font-serif text-[24px] text-ink">
               Active Garments On The Rail ({railProducts.length})
@@ -1015,11 +1266,15 @@ export const AdminView: React.FC = () => {
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <label className="h-8 px-2.5 rounded-lg border border-border-warm text-[10.5px] font-semibold uppercase tracking-[0.08em] text-ink hover:border-ink cursor-pointer inline-flex items-center gap-1 whitespace-nowrap">
-                    <Upload className="w-3 h-3" />
-                    <span className="hidden sm:inline">Cutout</span>
+                    {convertingProductId === p.id ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    ) : (
+                      <Upload className="w-3 h-3" />
+                    )}
+                    <span className="hidden sm:inline">Replace Image</span>
                     <input
                       type="file"
-                      accept="image/jpeg,image/png,image/webp"
+                      accept="image/png,image/webp,image/jpeg"
                       disabled={convertingProductId !== null}
                       onChange={(e) => {
                         const file = e.target.files?.[0];
@@ -1054,6 +1309,37 @@ export const AdminView: React.FC = () => {
                   >
                     Remove
                   </button>
+                  {confirmDeleteProdId === p.id ? (
+                    <span className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          deleteProduct(p.id);
+                          setConfirmDeleteProdId(null);
+                        }}
+                        className="h-8 px-2.5 rounded-lg bg-[#991B1B] text-white text-[10.5px] font-semibold uppercase tracking-[0.06em] hover:bg-[#7F1D1D]"
+                      >
+                        Delete?
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteProdId(null)}
+                        className="h-8 px-2 rounded-lg border border-border-warm text-[10.5px] font-semibold uppercase text-taupe hover:text-ink"
+                      >
+                        Cancel
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteProdId(p.id)}
+                      title="Delete product permanently"
+                      aria-label={`Delete ${p.name} permanently`}
+                      className="w-8 h-8 rounded-lg border border-[#DC2626]/30 text-[#991B1B] hover:bg-[#FEE2E2]/60 flex items-center justify-center"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -1066,7 +1352,7 @@ export const AdminView: React.FC = () => {
                   Add Other Inventory Items to 3D Rail
                 </h3>
                 <p className="text-[12px] text-taupe">
-                  Upload a transparent PNG/WebP cutout in Inventory first, then click Add to Rail.
+                  Upload a BG-free cutout right on any item below, then click Add to Rail.
                 </p>
               </div>
               <div className="divide-y divide-border-warm/60">
@@ -1087,13 +1373,65 @@ export const AdminView: React.FC = () => {
                           <p className="text-[11px] text-taupe">{p.brandName}</p>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => toggleProductOnRail(p.id)}
-                        className="h-8 px-3.5 rounded-lg bg-cta text-ivory text-[11px] font-semibold uppercase tracking-[0.1em] hover:bg-navy shrink-0"
-                      >
-                        Add to Rail
-                      </button>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <label className="h-8 px-2.5 rounded-lg border border-border-warm text-[10.5px] font-semibold uppercase tracking-[0.08em] text-ink hover:border-ink cursor-pointer inline-flex items-center gap-1 whitespace-nowrap">
+                          {convertingProductId === p.id ? (
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                          ) : (
+                            <Upload className="w-3 h-3" />
+                          )}
+                          <span className="hidden sm:inline">BG-Free Photo</span>
+                          <input
+                            type="file"
+                            accept="image/png,image/webp,image/jpeg"
+                            disabled={convertingProductId !== null}
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = '';
+                              if (file) void handleUpgradeExistingPhoto(p, file);
+                            }}
+                            className="hidden"
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => toggleProductOnRail(p.id)}
+                          className="h-8 px-3.5 rounded-lg bg-cta text-ivory text-[11px] font-semibold uppercase tracking-[0.1em] hover:bg-navy shrink-0"
+                        >
+                          Add to Rail
+                        </button>
+                        {confirmDeleteProdId === p.id ? (
+                          <span className="inline-flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                deleteProduct(p.id);
+                                setConfirmDeleteProdId(null);
+                              }}
+                              className="h-8 px-2.5 rounded-lg bg-[#991B1B] text-white text-[10.5px] font-semibold uppercase tracking-[0.06em] hover:bg-[#7F1D1D]"
+                            >
+                              Delete?
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteProdId(null)}
+                              className="h-8 px-2 rounded-lg border border-border-warm text-[10.5px] font-semibold uppercase text-taupe hover:text-ink"
+                            >
+                              Cancel
+                            </button>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteProdId(p.id)}
+                            title="Delete product permanently"
+                            aria-label={`Delete ${p.name} permanently`}
+                            className="w-8 h-8 rounded-lg border border-[#DC2626]/30 text-[#991B1B] hover:bg-[#FEE2E2]/60 flex items-center justify-center shrink-0"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ))}
               </div>

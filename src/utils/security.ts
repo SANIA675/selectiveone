@@ -135,12 +135,56 @@ export function fitCutoutToRailFrame(dataUrl: string): Promise<string> {
 }
 
 /**
- * Free client-side white-background floodfill & top-aligned 464x608 WebP crop
- * for ready-made hanger photos on a solid white background.
+ * Check whether an image has a relatively uniform studio background along its 4 corners.
+ */
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 0
+    ? Math.round((sorted[mid - 1] + sorted[mid]) / 2)
+    : sorted[mid];
+}
+
+/**
+ * Sample ONLY the outer left & right margins (never top-center where a hanger hook
+ * or model's torso sits) using median RGB so solid white/light studio backgrounds
+ * are detected accurately even when subjects touch the top or bottom frame.
+ */
+function sampleCornerBackground(
+  d: Uint8ClampedArray,
+  w: number,
+  h: number
+): { r: number; g: number; b: number; uniform: boolean } {
+  const coords: [number, number][] = [];
+  for (const frac of [0.03, 0.15, 0.35, 0.55, 0.75, 0.94]) {
+    const y = Math.max(1, Math.min(h - 2, Math.round(h * frac)));
+    coords.push([1, y], [Math.min(w - 2, 4), y], [w - 2, y], [Math.max(1, w - 5), y]);
+  }
+  const samples = coords
+    .filter(([x, y]) => x >= 0 && y >= 0 && x < w && y < h)
+    .map(([x, y]) => {
+      const i = (y * w + x) * 4;
+      return { r: d[i], g: d[i + 1], b: d[i + 2] };
+    });
+  if (samples.length < 4) return { r: 255, g: 255, b: 255, uniform: false };
+  const r = median(samples.map((c) => c.r));
+  const g = median(samples.map((c) => c.g));
+  const b = median(samples.map((c) => c.b));
+  const matching = samples.filter(
+    (c) => Math.hypot(c.r - r, c.g - g, c.b - b) <= 36
+  ).length;
+  return { r, g, b, uniform: matching / samples.length >= 0.6 };
+}
+
+/**
+ * Free client-side solid-background floodfill & top-aligned 464x608 WebP crop.
+ * Samples corner studio color so pure white, off-white, cream, or light-gray
+ * hanger backgrounds strip cleanly directly in the browser.
  */
 export function knockoutWhiteToHangerPng(
   dataUrl: string,
-  isLightGarment: boolean
+  isLightGarment: boolean,
+  toleranceOverride?: number
 ): Promise<string> {
   return new Promise((resolve) => {
     const img = new Image();
@@ -157,9 +201,17 @@ export function knockoutWhiteToHangerPng(
       const w = img.width;
       const h = img.height;
       const visited = new Uint8Array(w * h);
-      const threshold = isLightGarment ? 246 : 228;
-      const isBg = (idx: number) =>
-        d[idx] >= threshold && d[idx + 1] >= threshold && d[idx + 2] >= threshold;
+      const bg = sampleCornerBackground(d, w, h);
+      const tol = toleranceOverride ?? (isLightGarment ? 18 : 34);
+      const tolSq = tol * tol;
+
+      const isBg = (idx: number) => {
+        if (d[idx + 3] < 24) return true;
+        const dr = d[idx] - bg.r;
+        const dg = d[idx + 1] - bg.g;
+        const db = d[idx + 2] - bg.b;
+        return dr * dr + dg * dg + db * db <= tolSq;
+      };
 
       const queue: number[] = [];
       const push = (x: number, y: number) => {
@@ -189,6 +241,35 @@ export function knockoutWhiteToHangerPng(
         push(x, y + 1);
         push(x, y - 1);
       }
+
+      // Soften 1px outer fringe slightly to avoid jagged white halos on dark garments
+      if (!isLightGarment) {
+        const edgeCopy = new Uint8Array(w * h);
+        for (let y = 1; y < h - 1; y++) {
+          for (let x = 1; x < w - 1; x++) {
+            const p = y * w + x;
+            if (d[p * 4 + 3] === 0) continue;
+            if (
+              d[(p - 1) * 4 + 3] === 0 ||
+              d[(p + 1) * 4 + 3] === 0 ||
+              d[(p - w) * 4 + 3] === 0 ||
+              d[(p + w) * 4 + 3] === 0
+            ) {
+              edgeCopy[p] = 1;
+            }
+          }
+        }
+        for (let p = 0; p < edgeCopy.length; p++) {
+          if (edgeCopy[p]) {
+            const i = p * 4;
+            const dist = Math.hypot(d[i] - bg.r, d[i + 1] - bg.g, d[i + 2] - bg.b);
+            if (dist < tol * 1.45) {
+              d[i + 3] = Math.round(d[i + 3] * 0.45);
+            }
+          }
+        }
+      }
+
       ctx.putImageData(imgData, 0, 0);
 
       // Trim bounding box
@@ -216,8 +297,45 @@ export function knockoutWhiteToHangerPng(
       const dw = Math.round(tw * scale);
       const dh = Math.round(th * scale);
       octx.drawImage(canvas, minX, minY, tw, th, Math.round((464 - dw) / 2), 0, dw, dh);
-      resolve(out.toDataURL('image/webp', 0.9));
+      resolve(out.toDataURL('image/webp', 0.88));
     };
     img.src = dataUrl;
   });
+}
+
+/**
+ * Automatically prepare any uploaded hanger photo for the 3D rail:
+ * - Already transparent PNG/WebP -> keep pixels untouched, trim & hook-align
+ * - Solid studio background (white/cream/light grey) -> strip background & hook-align
+ */
+export async function prepareHangerCutout(
+  resized: { dataUrl: string; hasTransparency: boolean },
+  isLightGarment: boolean
+): Promise<{ dataUrl: string; mode: 'transparent' | 'bg-removed' | 'original' }> {
+  if (resized.hasTransparency) {
+    const aligned = await fitCutoutToRailFrame(resized.dataUrl);
+    return { dataUrl: aligned, mode: 'transparent' };
+  }
+  const probe = await new Promise<boolean>((resolve) => {
+    const img = new Image();
+    img.onerror = () => resolve(false);
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      const ctx = c.getContext('2d');
+      if (!ctx) return resolve(false);
+      ctx.drawImage(img, 0, 0);
+      const data = ctx.getImageData(0, 0, c.width, c.height).data;
+      const bg = sampleCornerBackground(data, c.width, c.height);
+      const brightness = (bg.r + bg.g + bg.b) / 3;
+      resolve(bg.uniform && brightness >= 180);
+    };
+    img.src = resized.dataUrl;
+  });
+  if (probe) {
+    const cutout = await knockoutWhiteToHangerPng(resized.dataUrl, isLightGarment);
+    return { dataUrl: cutout, mode: 'bg-removed' };
+  }
+  return { dataUrl: resized.dataUrl, mode: 'original' };
 }

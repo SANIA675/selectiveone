@@ -1,5 +1,11 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut as fbSignOut } from 'firebase/auth';
+import {
+  getRedirectResult,
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut as fbSignOut,
+} from 'firebase/auth';
 import {
   SEED_BRANDS,
   SEED_CATEGORIES,
@@ -63,7 +69,7 @@ import {
   UserProfile,
 } from '../types/store';
 
-const STORAGE_KEY = 'selective_one_store_v2';
+const STORAGE_KEY = 'selective_one_store_v4';
 
 interface PersistedState {
   brands: Brand[];
@@ -214,7 +220,20 @@ const getInitialState = (): PersistedState => {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<PersistedState>;
-      if (parsed.products && parsed.products.length > 0 && parsed.brands && parsed.brands.length > 0) {
+      const hasLegacyAsset = parsed.products?.some((p) => p.image?.startsWith('/assets/aistudio/'));
+      const railCount = parsed.products?.filter((p) => p.active && p.onRail).length ?? 0;
+      const hasAllSeed = SEED_PRODUCTS.filter((sp) => sp.onRail).every((sp) =>
+        parsed.products?.some((p) => p.id === sp.id)
+      );
+      if (
+        !hasLegacyAsset &&
+        railCount > 0 &&
+        hasAllSeed &&
+        parsed.products &&
+        parsed.products.length > 0 &&
+        parsed.brands &&
+        parsed.brands.length > 0
+      ) {
         return {
           brands: parsed.brands,
           categories:
@@ -306,15 +325,47 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         if (!active) return;
         setReviews(remoteReviews);
         if (catalog.products.length > 0 || catalog.categories.length > 0) {
-          if (catalog.products.length > 0) setDbHasCatalog(true);
-          setState((prev) => ({
-            ...prev,
-            products: catalog.products.length > 0 ? catalog.products : prev.products,
-            brands: catalog.brands.length > 0 ? catalog.brands : prev.brands,
-            categories: catalog.categories.length > 0 ? catalog.categories : prev.categories,
-            railSettings: catalog.railSettings ?? prev.railSettings,
-            storeSettings: catalog.storeSettings ?? prev.storeSettings,
-          }));
+          const seedRailIds = SEED_PRODUCTS.filter((sp) => sp.onRail).map((sp) => sp.id);
+          const hasFullSeedInDb = seedRailIds.every((id) =>
+            catalog.products.some((p) => p.id === id)
+          );
+          if (hasFullSeedInDb) setDbHasCatalog(true);
+
+          setState((prev) => {
+            const mergeById = <T extends { id: string }>(remote: T[], fallback: T[]): T[] => {
+              const seen = new Set(remote.map((item) => item.id));
+              return [...remote, ...fallback.filter((item) => !seen.has(item.id))];
+            };
+            const hasFullBrandsInDb = SEED_BRANDS.every((sb) =>
+              catalog.brands.some((b) => b.id === sb.id)
+            );
+            const hasFullCategoriesInDb = SEED_CATEGORIES.every((sc) =>
+              catalog.categories.some((c) => c.id === sc.id)
+            );
+            return {
+              ...prev,
+              products:
+                catalog.products.length > 0
+                  ? hasFullSeedInDb
+                    ? catalog.products
+                    : mergeById(catalog.products, SEED_PRODUCTS)
+                  : prev.products,
+              brands:
+                catalog.brands.length > 0
+                  ? hasFullBrandsInDb
+                    ? catalog.brands
+                    : mergeById(catalog.brands, SEED_BRANDS)
+                  : prev.brands,
+              categories:
+                catalog.categories.length > 0
+                  ? hasFullCategoriesInDb
+                    ? catalog.categories
+                    : mergeById(catalog.categories, SEED_CATEGORIES)
+                  : prev.categories,
+              railSettings: catalog.railSettings ?? prev.railSettings,
+              storeSettings: catalog.storeSettings ?? prev.storeSettings,
+            };
+          });
         }
       } catch (err) {
         console.warn('Public catalog read skipped:', err);
@@ -325,8 +376,26 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
   }, []);
 
-  // 2. Real Firebase Google Auth Readiness Gate + user data hydration
+  // 2. Real Firebase Google Auth Readiness Gate + redirect recovery + user data hydration
   useEffect(() => {
+    getRedirectResult(auth)
+      .then((res) => {
+        if (res?.user) {
+          showToast('Signed in with Google.');
+        }
+      })
+      .catch((err: unknown) => {
+        const code = (err as { code?: string })?.code || '';
+        console.error('Google Sign-In redirect error:', err);
+        if (code === 'auth/unauthorized-domain') {
+          showToast(
+            `Domain ${window.location.hostname} is not authorized in Firebase Auth. Add it in Firebase Console → Authentication → Settings → Authorized domains.`
+          );
+        } else if (code) {
+          showToast(`Google Sign-In failed (${code}).`);
+        }
+      });
+
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       setAuthReady(true);
       if (!fbUser) {
@@ -413,7 +482,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   useEffect(() => {
     if (!toastMessage) return;
-    const t = window.setTimeout(() => setToastMessage(null), 2800);
+    const ms = toastMessage.length > 55 ? 6500 : 2800;
+    const t = window.setTimeout(() => setToastMessage(null), ms);
     return () => window.clearTimeout(t);
   }, [toastMessage]);
 
@@ -439,7 +509,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } else if (window.location.hash === '#/admin') {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    });
   };
 
   const addRecentSearch = (q: string) => {
@@ -592,9 +666,40 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     try {
       await signInWithPopup(auth, googleProvider);
       showToast('Signed in with Google.');
-    } catch (err) {
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code || '';
       console.error('Google Sign-In failed:', err);
-      showToast('Sign-in cancelled or blocked by popup blocker.');
+      if (code === 'auth/popup-blocked') {
+        try {
+          showToast('Popup blocked — redirecting to Google Sign-In…');
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        } catch (redirectErr: unknown) {
+          const rCode = (redirectErr as { code?: string })?.code || '';
+          console.error('Google Sign-In redirect fallback failed:', redirectErr);
+          showToast(
+            rCode === 'auth/unauthorized-domain'
+              ? `Domain ${window.location.hostname} is not authorized in Firebase Auth.`
+              : `Sign-in blocked (${rCode || 'popup blocked'}).`
+          );
+          return;
+        }
+      }
+      if (code === 'auth/unauthorized-domain') {
+        showToast(
+          `Domain ${window.location.hostname} is not authorized in Firebase Auth. Add it in Firebase Console → Authentication → Settings → Authorized domains.`
+        );
+        return;
+      }
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        showToast('Sign-in cancelled.');
+        return;
+      }
+      if (code === 'auth/operation-not-allowed') {
+        showToast('Google Sign-In is disabled in Firebase Console.');
+        return;
+      }
+      showToast(`Google Sign-In failed (${code || 'try again'}).`);
     }
   };
 
