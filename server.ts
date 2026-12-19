@@ -357,6 +357,8 @@ if (IS_PROD) {
   const distDir = path.resolve(process.cwd(), 'dist');
   app.use(express.static(distDir, { dotfiles: 'ignore', index: false }));
   app.get('*', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
     res.sendFile(path.join(distDir, 'index.html'));
   });
 } else {

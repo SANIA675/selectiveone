@@ -314,9 +314,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   useEffect(() => {
     let active = true;
     (async () => {
-      await testConnection();
+      const connected = await testConnection();
       if (!active) return;
-      setDbConnected(true);
+      setDbConnected(connected);
+      if (!connected) return;
       try {
         const [catalog, remoteReviews] = await Promise.all([
           fetchPublicCatalog(),
