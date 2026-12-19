@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: pixelperfect
+    runtime: node
+    buildCommand: npm install && npm run build:all
+    startCommand: npm run start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: GEMINI_API_KEY
+        sync: false   # Set this manually in Render dashboard → Environment
+      - key: APP_URL
+        sync: false   # Set to your Render URL e.g. https://pixelperfect.onrender.com
+    healthCheckPath: /api/health
+    autoDeploy: true
