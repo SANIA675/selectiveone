@@ -1,0 +1,6 @@
+{
+  "name": "SELECTIVE ONE",
+  "description": "Curated luxury fashion destination featuring an interactive 3D showroom clothing rail, branded menswear essentials, seamless checkout, invoices, and order control.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

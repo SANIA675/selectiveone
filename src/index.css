@@ -1,0 +1,115 @@
+@import "tailwindcss";
+
+@theme {
+  --color-beige: #e9e0d5;
+  --color-beige-deep: #dcd3c7;
+  --color-ivory: #f5f0e9;
+  --color-tile: #ddd4c8;
+  --color-ink: #171717;
+  --color-cta: #14191f;
+  --color-navy: #172536;
+  --color-taupe: #73685d;
+  --color-taupe-soft: #b8aa9a;
+  --color-border-warm: #d3c7ba;
+  --color-bronze: #a47d57;
+
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Manrope", system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  color-scheme: light;
+  background-color: #e9e0d5;
+  color: #171717;
+  font-family: "Manrope", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: #e9e0d5;
+  color: #171717;
+  overflow-x: hidden;
+}
+
+/* Subtle showroom plaster wall backdrop matching the reference image */
+.showroom-wall {
+  background:
+    radial-gradient(ellipse 68% 58% at 50% 34%, rgba(248, 244, 238, 0.92) 0%, rgba(232, 224, 214, 0.45) 48%, rgba(206, 198, 187, 0.35) 100%),
+    linear-gradient(180deg, #c9c1b5 0%, #dcd4c8 18%, #e4dcd0 56%, #e7dfd4 88%, #e9e0d5 100%);
+}
+
+/* Soft atmospheric spotlight glow descending from ceiling downlight fixture */
+.spotlight-cone {
+  background: radial-gradient(
+    ellipse 48% 85% at 50% 8%,
+    rgba(255, 252, 245, 0.85) 0%,
+    rgba(255, 250, 240, 0.4) 36%,
+    rgba(255, 249, 238, 0.1) 66%,
+    rgba(255, 249, 238, 0) 100%
+  );
+  filter: blur(8px);
+}
+
+/* Brushed stainless horizontal clothing rail bar */
+.metallic-rail {
+  background: linear-gradient(
+    180deg,
+    #3f3d3a 0%,
+    #d8d5cf 20%,
+    #f7f5f1 38%,
+    #9f9b94 64%,
+    #32302d 90%,
+    #63605b 100%
+  );
+  box-shadow:
+    0 2px 6px rgba(23, 20, 17, 0.22),
+    0 1px 0 rgba(255, 255, 255, 0.35) inset;
+}
+
+/* Subtle horizontal scrollbar hide */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  #printable-invoice,
+  #printable-invoice * {
+    visibility: visible !important;
+  }
+  #printable-invoice {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    color: #171717 !important;
+    padding: 24px !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+}

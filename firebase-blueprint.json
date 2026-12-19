@@ -1,0 +1,244 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Catalog garment displayed in the storefront and optional 3D clothing rail.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "shortLabel": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "brandId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "brandName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "colorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "colorHex": { "type": "string", "minLength": 4, "maxLength": 12 },
+        "price": { "type": "number" },
+        "originalPrice": { "type": "number" },
+        "image": { "type": "string", "minLength": 1, "maxLength": 450000 },
+        "sku": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "active": { "type": "boolean" },
+        "onRail": { "type": "boolean" },
+        "railOrder": { "type": "number" },
+        "featured": { "type": "boolean" },
+        "newArrival": { "type": "boolean" }
+      },
+      "required": ["id", "name", "brandId", "brandName", "category", "price", "sku", "active", "onRail", "railOrder"]
+    },
+    "Brand": {
+      "title": "Brand",
+      "description": "Curated luxury fashion label displayed in the storefront.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "monogram": { "type": "string", "minLength": 1, "maxLength": 12 },
+        "origin": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "active": { "type": "boolean" }
+      },
+      "required": ["id", "name", "slug", "active"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Dynamic storefront category managed by the store administrator.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "iconKey": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "active": { "type": "boolean" },
+        "order": { "type": "number" }
+      },
+      "required": ["id", "name", "slug", "iconKey", "active", "order"]
+    },
+    "StoreConfig": {
+      "title": "StoreConfig",
+      "description": "Public storefront settings for the 3D rail showcase and invoicing config.",
+      "type": "object",
+      "properties": {
+        "kicker": { "type": "string", "maxLength": 120 },
+        "heading": { "type": "string", "maxLength": 80 },
+        "enabled": { "type": "boolean" },
+        "businessName": { "type": "string", "maxLength": 100 },
+        "contactEmail": { "type": "string", "maxLength": 120 },
+        "contactPhone": { "type": "string", "maxLength": 32 },
+        "gstin": { "type": "string", "maxLength": 40 },
+        "taxRatePercent": { "type": "number" },
+        "freeShippingThreshold": { "type": "number" },
+        "shippingFee": { "type": "number" }
+      }
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private customer profile containing PII; restricted strictly to owner and admin.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "mobile": { "type": "string", "maxLength": 20 },
+        "avatarInitials": { "type": "string", "maxLength": 4 },
+        "profileCompleted": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "fullName", "email", "profileCompleted", "updatedAt"]
+    },
+    "Address": {
+      "title": "Address",
+      "description": "Customer saved delivery address inside user subcollection.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "mobile": { "type": "string", "pattern": "^[6-9][0-9]{9}$", "maxLength": 10 },
+        "line1": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "street": { "type": "string", "maxLength": 160 },
+        "area": { "type": "string", "maxLength": 120 },
+        "city": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "state": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "pinCode": { "type": "string", "pattern": "^[0-9]{6}$", "maxLength": 6 },
+        "isDefault": { "type": "boolean" }
+      },
+      "required": ["ownerUid", "fullName", "mobile", "line1", "city", "state", "pinCode", "isDefault"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order record containing items, totals, payment ref, status, and timeline.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invoiceNumber": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "customerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "customerEmail": { "type": "string", "maxLength": 160 },
+        "customerMobile": { "type": "string", "maxLength": 24 },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "shipping": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "total": { "type": "number" },
+        "paymentStatus": { "type": "string", "enum": ["Paid", "Pending", "Failed", "Refunded"] },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Payment Pending",
+            "Payment Failed",
+            "Confirmed",
+            "Processing",
+            "Packed",
+            "Shipped",
+            "Out for Delivery",
+            "Delivered",
+            "Cancelled",
+            "Return Requested",
+            "Returned",
+            "Refunded"
+          ]
+        },
+        "courierName": { "type": "string", "maxLength": 80 },
+        "trackingNumber": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "invoiceNumber", "customerId", "customerName", "total", "paymentStatus", "status", "createdAt", "updatedAt"]
+    },
+    "InventoryMovement": {
+      "title": "InventoryMovement",
+      "description": "Immutable stock audit entry created on admin adjustments or orders.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "sku": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "size": { "type": "string", "enum": ["S", "M", "L", "XL", "XXL"] },
+        "delta": { "type": "number" },
+        "newStock": { "type": "number" },
+        "reason": { "type": "string", "maxLength": 180 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "sku", "size", "delta", "newStock", "createdAt"]
+    },
+    "ReturnRequest": {
+      "title": "ReturnRequest",
+      "description": "Customer return enquiry linked to an existing order.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "customerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "status": { "type": "string", "enum": ["Requested", "Approved", "Refunded"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "customerId", "productName", "reason", "status", "createdAt"]
+    },
+    "ProductReview": {
+      "title": "ProductReview",
+      "description": "Authentic customer review submitted by a verified signed-in user (one per user per product).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "rating": { "type": "number" },
+        "title": { "type": "string", "maxLength": 100 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "fitFeedback": { "type": "string", "enum": ["Runs Small", "True to Size", "Runs Large", ""] },
+        "verifiedPurchase": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "productId", "productName", "ownerUid", "authorName", "rating", "body", "verifiedPurchase", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Trusted admin marker docs; never writable by clients."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Publicly readable catalog products; admin-only writes."
+    },
+    "/brands/{brandId}": {
+      "schema": { "$ref": "#/entities/Brand" },
+      "description": "Publicly readable fashion labels; admin-only writes."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Publicly readable storefront categories; admin-only writes."
+    },
+    "/storeConfig/{configId}": {
+      "schema": { "$ref": "#/entities/StoreConfig" },
+      "description": "Public rail showcase settings and store config; admin-only writes."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private customer profile isolated to owner or admin."
+    },
+    "/users/{userId}/addresses/{addressId}": {
+      "schema": { "$ref": "#/entities/Address" },
+      "description": "Customer saved delivery addresses."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders isolated by customerId or admin."
+    },
+    "/inventoryMovements/{movementId}": {
+      "schema": { "$ref": "#/entities/InventoryMovement" },
+      "description": "Admin-only stock audit trail."
+    },
+    "/returnRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/ReturnRequest" },
+      "description": "Customer return requests scoped by customerId or admin."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/ProductReview" },
+      "description": "Publicly readable customer reviews; verified owners can write/edit their own review and admins can moderate."
+    }
+  }
+}

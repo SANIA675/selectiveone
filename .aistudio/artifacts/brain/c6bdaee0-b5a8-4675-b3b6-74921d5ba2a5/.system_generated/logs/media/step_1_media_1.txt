@@ -1,0 +1,1523 @@
+PROJECT: SELECTIVE ONE
+
+Premium Fashion E-Commerce Platform — Complete Product & Development Specification
+
+You are a senior full-stack engineer, luxury digital product designer, 3D web developer, database architect and e-commerce specialist.
+
+Your task is to design and develop a complete, production-ready, mobile-first luxury fashion e-commerce website called SELECTIVE ONE.
+
+This is a premium curated fashion store selling branded clothing, including Armani Exchange, U.S. Polo Assn., Ralph Lauren and other premium fashion labels.
+
+The website must feel like an independent luxury fashion destination. It must NOT look like a generic Shopify template, a basic e-commerce website, or an AI-generated website.
+
+The visual inspiration is the supplied reference image showing a minimalist fashion website with a horizontal clothing hanger rail, garments suspended from a metallic bar, a spotlight, and a selected garment positioned in the centre.
+
+Recreate this experience specifically for mobile devices.
+
+⸻
+
+1. CORE BRAND IDENTITY
+
+Brand name: SELECTIVE ONE
+
+Brand positioning:
+
+* Premium curated fashion.
+* Modern luxury.
+* Minimalist editorial aesthetics.
+* Exclusivity and quality.
+* Carefully selected branded clothing.
+
+Colour palette
+
+Use the following design system:
+
+* Main background: Warm champagne beige (#E9E0D5).
+* Secondary background: Soft ivory (#F5F0E9).
+* Primary text: Near-black (#171717).
+* Secondary accent: Midnight navy (#172536).
+* Muted elements: Taupe (#B8AA9A).
+* Borders: Subtle warm grey (#D3C7BA).
+* Highlight: Restrained bronze (#A47D57).
+
+Avoid excessive gradients, bright colours, unnecessary glassmorphism and artificial-looking visual effects.
+
+Typography
+
+Typography is extremely important.
+
+Use sophisticated editorial typography:
+
+* Brand logo: Custom refined uppercase wordmark.
+* Main headings: High-quality editorial serif.
+* Navigation: Modern geometric sans-serif.
+* Product names: Clean premium typography.
+* Product descriptions: Readable neutral sans-serif.
+* Technical labels: Restrained uppercase lettering with subtle letter spacing.
+
+Suggested font combinations:
+
+* Cormorant Garamond or Bodoni Moda for editorial headings.
+* Manrope or Inter for interface text.
+* A custom-designed wordmark for SELECTIVE ONE.
+
+Do not use exaggerated calligraphy, generic AI-generated script fonts, childish rounded fonts, or random font combinations.
+
+The logo should read:
+
+SELECTIVE ONE
+
+Maintain consistent spacing, alignment and typography across every page.
+
+⸻
+
+2. TECHNOLOGY STACK
+
+Use a modern, maintainable architecture.
+
+Recommended stack:
+
+Frontend:
+
+* Next.js with App Router.
+* React.
+* TypeScript.
+* Tailwind CSS.
+* Framer Motion for animations.
+* React Three Fiber and Three.js for the 3D clothing experience.
+* Lucide icons.
+
+Backend:
+
+* Next.js server-side API routes or a dedicated Node.js backend.
+* Supabase PostgreSQL.
+* Supabase Storage for product photographs.
+* Supabase Realtime where appropriate.
+* Supabase Auth with Google OAuth.
+
+Payments:
+
+* Razorpay integration, designed to be activated when API credentials are provided.
+
+Maps:
+
+* Google Maps or Mapbox integration.
+* Allow manual address entry as a fallback.
+
+Image processing:
+
+* Background removal using an image-processing service or suitable segmentation model.
+* Automatic image optimisation and transparent PNG/WebP output.
+
+Deployment:
+
+* Vercel for frontend.
+* Supabase for database, authentication and storage.
+
+Keep the architecture modular. Do not put the entire application into one giant component.
+
+Use environment variables for all credentials.
+
+Never expose secret API keys in frontend code.
+
+⸻
+
+3. MOBILE-FIRST DESIGN SYSTEM
+
+The website must be designed for mobile users first.
+
+Target:
+
+* iPhone and Android smartphones.
+* Responsive tablets.
+* Desktop as a secondary experience.
+
+Design requirements:
+
+* Full-width mobile layouts.
+* Proper safe-area handling.
+* Smooth scrolling.
+* Fast page transitions.
+* Large touch targets.
+* Fixed bottom navigation where appropriate.
+* No horizontal overflow.
+* No cramped product cards.
+* No tiny buttons.
+* No unnecessary popups.
+* No distracting animations.
+
+Target smooth 60 FPS animation on supported mobile hardware.
+
+Use lazy loading, image optimisation and code splitting.
+
+Respect reduced-motion accessibility preferences.
+
+The desktop version should expand the same visual language rather than simply stretch the mobile interface.
+
+⸻
+
+4. HOMEPAGE — SIGNATURE 3D CLOTHING RAIL
+
+THIS IS THE MOST IMPORTANT FEATURE OF THE ENTIRE WEBSITE.
+
+The homepage must immediately impress visitors.
+
+Do not use an ordinary image slider, product carousel or static promotional banner as a substitute.
+
+Build an interactive 3D clothing rail.
+
+Visual composition
+
+Imagine a premium fashion showroom.
+
+A metallic horizontal hanger bar is mounted across the upper portion of the screen.
+
+Clothing items are suspended from individual hangers.
+
+A spotlight illuminates the selected garment.
+
+The selected garment is positioned in the centre and appears larger than surrounding garments.
+
+Other garments are partially visible on both sides.
+
+Background:
+
+* Warm beige showroom wall.
+* Very subtle wall texture.
+* Soft shadows.
+* Realistic lighting.
+* Minimal architectural detailing.
+
+Add the heading:
+
+ON THE RAIL
+
+Above it, show a small collection label, for example:
+
+NEW SEASON · PREMIUM COLLECTION
+
+Below the rail, display:
+
+Selected product name.
+Brand.
+Colour.
+Price.
+View Piece button.
+
+At the bottom:
+
+* Current item number.
+* Total number of garments.
+* Subtle progress indicator.
+* Previous and next navigation.
+
+Interaction
+
+Users must be able to:
+
+1. Swipe left to browse the next garment.
+2. Swipe right to browse the previous garment.
+3. Tap side garments to select them.
+4. Watch the selected garment smoothly move to the centre.
+5. See the garment scale and position change naturally.
+6. Tap View Piece to open the product page.
+
+Animations must feel physically believable.
+
+Use smooth spring-based motion, controlled depth, subtle parallax and realistic shadows.
+
+The rail should support touch gestures and desktop drag interactions.
+
+3D implementation
+
+Use React Three Fiber and Three.js.
+
+Implement:
+
+* Metallic rail geometry.
+* Hanger geometry.
+* Garment display objects.
+* Soft showroom lighting.
+* Realistic shadows.
+* Perspective camera.
+* Controlled camera movement.
+* Smooth garment transitions.
+
+IMPORTANT: Do not pretend that a single ordinary photograph can produce a fully accurate 3D garment.
+
+Implement a practical asset pipeline:
+
+1. Admin uploads a front-facing product photograph.
+2. System removes its background.
+3. Transparent image is generated.
+4. Garment boundaries are detected.
+5. The image is fitted to an appropriate garment-shaped display mesh.
+6. A hanger is positioned above the garment.
+7. The object is rendered in the 3D showroom.
+8. The garment is stored and associated with its product record.
+
+Use a 2.5D garment presentation with subtle depth and lighting for ordinary photographs.
+
+Allow optional multi-angle photographs or actual 3D GLB assets for more realistic models.
+
+Do not distort product proportions, logos, colours or fabric details.
+
+Admin-controlled showcase
+
+The administrator must be able to:
+
+* Select products for the homepage rail.
+* Reorder garments.
+* Change the featured garment.
+* Upload new garments.
+* Remove garments.
+* Set collection titles.
+* Set promotional labels.
+* Preview the rail before publishing.
+* Enable or disable the showcase.
+* Schedule showcase changes if practical.
+
+The homepage must automatically update when the admin publishes changes.
+
+⸻
+
+5. HOMEPAGE STRUCTURE
+
+After the 3D rail, build the following sections.
+
+A. Navigation header
+
+Top navigation:
+
+* Hamburger menu.
+* SELECTIVE ONE logo.
+* Search.
+* Wishlist.
+* Shopping bag with item count.
+
+Below the logo, include a clean navigation row:
+
+* SHOP
+* LOOKBOOK
+* STORY
+* SIZE GUIDE
+
+On smaller devices, make this horizontally scrollable or adapt it without clutter.
+
+B. Shop by brand
+
+Create premium brand tiles.
+
+Initial examples:
+
+* Armani Exchange.
+* U.S. Polo Assn.
+* Ralph Lauren.
+* Other brands configured by admin.
+
+Each brand tile should include:
+
+* Brand logo or approved brand artwork.
+* Minimal background.
+* Tap interaction.
+* Product count where available.
+
+The administrator must be able to add, edit, reorder and remove brands.
+
+Do not hardcode the brand list.
+
+C. Featured collections
+
+Examples:
+
+* Essentials.
+* New Arrivals.
+* Premium Shirts.
+* Polo Collection.
+* Limited Selection.
+* Best Sellers.
+
+Admin must control collection contents.
+
+D. Promotional section
+
+A large editorial promotional image with minimal text.
+
+Examples:
+
+* THE NEW SEASON.
+* SELECTED FOR YOU.
+* THE PREMIUM EDIT.
+* NEW ARRIVALS.
+
+Promotions must be configurable through the admin dashboard.
+
+E. Featured products
+
+Use premium product cards.
+
+Each card includes:
+
+* Product photograph.
+* Brand.
+* Product name.
+* Selling price.
+* Original price if discounted.
+* Discount percentage.
+* Wishlist icon.
+* Available sizes.
+* Quick view.
+
+F. Brand story
+
+A minimal section introducing SELECTIVE ONE.
+
+Use editorial photography and refined typography.
+
+G. Footer
+
+Include:
+
+* About.
+* Contact.
+* Shipping policy.
+* Returns and refunds.
+* Privacy policy.
+* Terms and conditions.
+* Instagram link.
+* Customer support.
+
+⸻
+
+6. PRODUCT CATALOGUE AND SEARCH
+
+Build a complete product browsing system.
+
+Product categories:
+
+* T-shirts.
+* Polo T-shirts.
+* Shirts.
+* Hoodies.
+* Sweatshirts.
+* Trousers.
+* Jeans.
+* Shorts.
+* Accessories.
+* Additional categories created by admin.
+
+Each product must support:
+
+* Product ID.
+* Product name.
+* Brand.
+* Category.
+* Description.
+* Selling price.
+* Original price.
+* Discount.
+* Product photographs.
+* Available colours.
+* Available sizes.
+* Stock quantity per size and colour.
+* SKU.
+* Product specifications.
+* Fabric information.
+* Care instructions.
+* Featured status.
+* New arrival status.
+* Active/inactive status.
+
+Product listing
+
+Build:
+
+* Brand filters.
+* Category filters.
+* Size filters.
+* Colour filters.
+* Price range filters.
+* Availability filters.
+* Sorting by newest.
+* Sorting by price.
+* Sorting by popularity.
+
+Filters must work properly and update results.
+
+Search
+
+Implement a functional search experience.
+
+Search by:
+
+* Product name.
+* Brand.
+* Category.
+* SKU.
+
+Include search suggestions and recent searches.
+
+⸻
+
+7. PRODUCT DETAILS PAGE
+
+This page should look like a premium fashion editorial.
+
+Include:
+
+1. Large product image gallery.
+2. Swipeable images.
+3. Product brand.
+4. Product name.
+5. Selling price.
+6. Original price.
+7. Discount.
+8. Colour selection.
+9. Size selection.
+10. Size guide.
+11. Stock availability.
+12. Product description.
+13. Fabric details.
+14. Delivery estimate.
+15. Add to wishlist.
+16. Add to bag.
+17. Buy now.
+
+The user must select a size and colour before adding a size-dependent product to the cart.
+
+Show useful validation messages.
+
+Product image gallery
+
+Support:
+
+* Multiple images.
+* Front view.
+* Back view.
+* Detail view.
+* Fabric close-up.
+* Optional 360-degree product media.
+
+Use pinch zoom where supported.
+
+⸻
+
+8. GOOGLE-ONLY AUTHENTICATION
+
+Authentication must only support Google login.
+
+Do not create:
+
+* Email/password registration.
+* Separate password login.
+* Username/password authentication.
+
+Implement Google OAuth using Supabase Auth.
+
+First-time login
+
+When a user logs in for the first time:
+
+1. Authenticate with Google.
+2. Retrieve verified Google account details.
+3. Create their user profile.
+4. Open a welcome/profile setup screen.
+5. Allow the user to confirm or edit their name.
+6. Collect mobile number.
+7. Save their profile.
+8. Redirect to the homepage.
+
+Profile fields:
+
+* Full name.
+* Email.
+* Mobile number.
+* Profile image.
+* Date of registration.
+
+Returning users should go directly to the website.
+
+Create secure user sessions.
+
+Protect customer information.
+
+Do not expose other customers’ details.
+
+⸻
+
+9. CUSTOMER ACCOUNT
+
+Create a premium account section.
+
+Include:
+
+* Personal information.
+* Saved addresses.
+* Wishlist.
+* Shopping bag.
+* My orders.
+* Order tracking.
+* Recently viewed products.
+* Support.
+* Logout.
+
+Address book
+
+Users can:
+
+* Add addresses.
+* Edit addresses.
+* Delete addresses.
+* Set a default address.
+* Save multiple delivery addresses.
+
+⸻
+
+10. WISHLIST
+
+Implement a functional wishlist.
+
+Users can:
+
+* Add products.
+* Remove products.
+* View saved products.
+* Move wishlist products into the cart.
+* See when a saved product becomes unavailable.
+
+Persist wishlist data in the database.
+
+Sync across sessions.
+
+⸻
+
+11. SHOPPING CART
+
+Implement a proper persistent cart.
+
+Features:
+
+* Add to cart.
+* Remove items.
+* Change quantity.
+* Change size and colour where available.
+* Update stock availability.
+* Calculate subtotal.
+* Apply discounts.
+* Calculate delivery charges.
+* Calculate final total.
+
+Prevent users from purchasing more stock than available.
+
+Validate stock again on the server during checkout.
+
+Display an attractive empty-cart experience.
+
+⸻
+
+12. CHECKOUT AND DELIVERY ADDRESS
+
+Build a clean multi-step checkout.
+
+Steps:
+
+1. Delivery address.
+2. Order summary.
+3. Payment.
+4. Order confirmation.
+
+Delivery information
+
+Collect:
+
+* Full name.
+* Mobile number.
+* House/flat number.
+* Street.
+* Area.
+* City.
+* State.
+* PIN code.
+* Landmark.
+* Optional delivery instructions.
+
+Map selection
+
+Allow users to choose their delivery location using an interactive map.
+
+Features:
+
+* Current location permission.
+* Search location.
+* Drag marker.
+* Confirm location.
+* Reverse geocoding where supported.
+* Save coordinates with address.
+
+If map permissions are denied or the map is unavailable, manual address entry must still work.
+
+Never require location permission to complete an order.
+
+Validate Indian PIN codes and mobile numbers appropriately.
+
+⸻
+
+13. PAYMENT INTEGRATION — RAZORPAY
+
+Prepare a complete Razorpay integration.
+
+The payment system should support:
+
+* UPI.
+* Cards.
+* Net banking.
+* Wallets where available through Razorpay.
+
+Keep integration configurable until API credentials are supplied.
+
+Payment workflow
+
+1. User confirms checkout.
+2. Backend validates products and stock.
+3. Backend creates a pending order.
+4. Backend creates a Razorpay payment order.
+5. Frontend opens Razorpay checkout.
+6. User completes payment.
+7. Backend verifies payment signature.
+8. Razorpay webhook independently confirms payment status.
+9. Update order status to confirmed.
+10. Deduct stock transactionally.
+11. Generate invoice.
+12. Send order confirmation.
+13. Display order confirmation to customer.
+
+CRITICAL SECURITY REQUIREMENTS:
+
+* Never trust a frontend payment success message.
+* Verify Razorpay signatures on the server.
+* Verify webhook signatures.
+* Make payment processing idempotent.
+* Prevent duplicate orders and duplicate stock deductions.
+* Never store card details.
+* Handle failed, cancelled and pending payments properly.
+
+Use environment variables for Razorpay keys.
+
+Provide a sandbox/test mode before enabling live payments.
+
+⸻
+
+14. ORDER MANAGEMENT AND TRACKING
+
+Every successful order must receive a unique order ID.
+
+Example:
+
+SO-20261219-0001
+
+Each order must store:
+
+* Order ID.
+* Customer ID.
+* Customer details.
+* Product details.
+* Product quantities.
+* Size.
+* Colour.
+* Price at purchase.
+* Delivery address.
+* Payment reference.
+* Payment status.
+* Order status.
+* Creation timestamp.
+* Shipment details.
+
+Order lifecycle
+
+Implement these statuses:
+
+1. Payment Pending.
+2. Payment Failed.
+3. Confirmed.
+4. Processing.
+5. Packed.
+6. Shipped.
+7. Out for Delivery.
+8. Delivered.
+9. Cancelled.
+10. Return Requested.
+11. Returned.
+12. Refunded.
+
+Only allow valid status transitions.
+
+Customer tracking
+
+The customer should see a visual order timeline.
+
+Example:
+
+ORDER CONFIRMED
+↓
+PROCESSING
+↓
+PACKED
+↓
+SHIPPED
+↓
+OUT FOR DELIVERY
+↓
+DELIVERED
+
+Display:
+
+* Order ID.
+* Product details.
+* Payment status.
+* Delivery address.
+* Estimated delivery.
+* Shipment tracking number.
+* Courier name.
+* Latest status update.
+
+Allow manual shipment tracking information initially.
+
+Keep the architecture ready for courier API integrations later.
+
+Send notifications when order status changes.
+
+⸻
+
+15. AUTOMATIC PDF INVOICE GENERATION
+
+This is a mandatory feature.
+
+Once payment is verified and an order is confirmed, automatically generate a professional branded invoice.
+
+The invoice must look like a premium retail tax invoice.
+
+Invoice layout
+
+Header:
+
+* SELECTIVE ONE logo.
+* Business name.
+* Business address.
+* GSTIN, if applicable.
+* Contact information.
+
+Invoice information:
+
+* Invoice number.
+* Unique order ID.
+* Invoice date.
+* Payment method.
+* Payment reference.
+
+Customer:
+
+* Customer name.
+* Mobile number.
+* Billing address.
+* Shipping address.
+
+Product table:
+
+* Item number.
+* Brand.
+* Product name.
+* SKU.
+* Size.
+* Colour.
+* Quantity.
+* Unit price.
+* Discount.
+* Taxable value.
+* GST, where applicable.
+* Total.
+
+Footer:
+
+* Subtotal.
+* Discount.
+* Shipping.
+* Tax.
+* Final amount.
+* Payment status.
+* Return policy.
+* Thank-you message.
+
+Tax calculations must be configurable and comply with applicable Indian invoicing requirements. Do not invent a GSTIN or tax rate.
+
+Barcode and QR
+
+Generate:
+
+* Unique invoice number.
+* Barcode containing the order ID or invoice ID.
+* QR code pointing to a secure order verification page.
+
+The QR code must not expose personal information.
+
+Admin actions
+
+Admin must be able to:
+
+* Preview invoice.
+* Download PDF.
+* Print invoice.
+* Regenerate invoice when permitted.
+* Download multiple invoices.
+* Filter invoices by date.
+
+Invoices must remain available in the order history.
+
+⸻
+
+16. ADMIN DASHBOARD
+
+Create a completely separate, protected admin application.
+
+URL example:
+
+/admin
+
+The admin dashboard should use the same brand palette but prioritize functionality and readability.
+
+Never allow ordinary customers to access admin features.
+
+Implement server-side role-based access control.
+
+Admin accounts must be explicitly provisioned by a trusted process. Never grant admin privileges merely because someone signs in with Google or knows the admin URL.
+
+Admin overview
+
+Display:
+
+* Today’s orders.
+* Today’s revenue.
+* Total orders.
+* Pending orders.
+* Orders awaiting packing.
+* Shipped orders.
+* Delivered orders.
+* Active visitors.
+* Total registered customers.
+* Low-stock products.
+* Out-of-stock products.
+
+Include useful charts:
+
+* Daily sales.
+* Weekly sales.
+* Monthly sales.
+* Order volume.
+* Best-selling products.
+* Best-performing brands.
+
+Date filters must work.
+
+Live visitor monitoring
+
+Show:
+
+* Current active sessions.
+* Number of active visitors.
+* Currently browsing page.
+* Session start time.
+* Device category.
+* Anonymous session identifier.
+
+Use privacy-conscious aggregate analytics. Do not expose unnecessary personal data or track users beyond what is needed.
+
+Product management
+
+Admin can:
+
+* Add products.
+* Edit products.
+* Delete or archive products.
+* Upload photographs.
+* Upload multiple photographs.
+* Set prices.
+* Set discounts.
+* Configure colours.
+* Configure sizes.
+* Manage stock.
+* Add SKU.
+* Assign brands.
+* Assign categories.
+* Mark featured products.
+* Mark new arrivals.
+* Preview product pages.
+* Publish/unpublish products.
+
+Stock management
+
+Stock must be tracked separately by size and colour.
+
+Example:
+
+Polo T-shirt — Navy
+
+S: 4
+M: 8
+L: 5
+XL: 2
+XXL: 0
+
+Admin must be able to:
+
+* Increase stock.
+* Decrease stock.
+* Correct stock.
+* View stock history.
+* Identify low stock.
+* View out-of-stock products.
+* Export inventory.
+
+Record stock changes in an audit log.
+
+Brand management
+
+Admin can:
+
+* Add brands.
+* Upload logos.
+* Edit descriptions.
+* Set brand banners.
+* Reorder brand categories.
+* Publish or hide brands.
+
+Homepage management
+
+Admin can control:
+
+* 3D rail products.
+* Featured collections.
+* Promotional banners.
+* Homepage headings.
+* Collection order.
+* Featured products.
+* Brand shortcuts.
+
+Provide a preview and publish button.
+
+⸻
+
+17. DAILY ORDER MANAGEMENT
+
+Create a dedicated admin section called:
+
+ORDER CONTROL
+
+This must be one of the most useful sections of the admin panel.
+
+Display orders in a clean table/list.
+
+Provide filters:
+
+* All.
+* Today’s Orders.
+* Payment Pending.
+* Confirmed.
+* Processing.
+* To Be Packed.
+* Packed.
+* Shipped.
+* Out for Delivery.
+* Delivered.
+* Cancelled.
+* Returns.
+
+Order cards
+
+Each order card should show:
+
+* Order ID.
+* Customer name.
+* Date and time.
+* Product count.
+* Order total.
+* Payment status.
+* Fulfilment status.
+
+Order details
+
+When an admin opens an order:
+
+Show:
+
+* Customer details.
+* Phone number.
+* Complete address.
+* Map location, if available.
+* Ordered products.
+* Size and colour.
+* Payment details.
+* Invoice.
+* Order timeline.
+
+Admin actions:
+
+* Confirm order.
+* Mark as processing.
+* Mark as packed.
+* Mark as shipped.
+* Add courier details.
+* Add tracking number.
+* Mark out for delivery.
+* Mark delivered.
+* Cancel order.
+* Initiate refund workflow.
+
+Require confirmation for sensitive actions.
+
+Allow bulk invoice downloads and date-wise exports.
+
+⸻
+
+18. ADMIN REPORTS
+
+Create a reports section.
+
+Reports must include:
+
+* Daily sales.
+* Weekly sales.
+* Monthly sales.
+* Total revenue.
+* Paid orders.
+* Failed payments.
+* Cancelled orders.
+* Best-selling products.
+* Best-selling brands.
+* Stock movement.
+* Returns and refunds.
+
+Allow date range selection.
+
+Export reports as CSV and PDF.
+
+Use actual database values, not hardcoded demo statistics.
+
+⸻
+
+19. CUSTOMER NOTIFICATIONS
+
+Implement notification architecture.
+
+Customer should receive notifications for:
+
+* Order confirmed.
+* Payment successful.
+* Order packed.
+* Order shipped.
+* Order out for delivery.
+* Order delivered.
+* Cancellation.
+* Refund status.
+
+Use:
+
+* In-app notifications.
+* Email notifications.
+
+Keep SMS and WhatsApp integration optional for future activation.
+
+Admin should also receive alerts for new paid orders and low-stock items.
+
+Do not claim that notifications were sent unless the delivery provider confirms success.
+
+⸻
+
+20. ADDITIONAL PREMIUM FEATURES
+
+Include these features if they fit the implementation without compromising core functionality.
+
+A. Size guide
+
+Provide a size guide for different product categories.
+
+Allow admin to manage size charts.
+
+B. Recently viewed
+
+Show recently viewed products to returning users.
+
+C. Related products
+
+Recommend similar products based on category and brand.
+
+D. Stock alerts
+
+Display:
+
+* In stock.
+* Only a few left.
+* Sold out.
+
+Never show false scarcity.
+
+E. Returns and refunds
+
+Provide a return request workflow with:
+
+* Order selection.
+* Product selection.
+* Return reason.
+* Optional image evidence.
+* Admin approval.
+* Refund tracking.
+
+F. Contact support
+
+Provide:
+
+* WhatsApp support link.
+* Email support.
+* Order-related enquiry form.
+
+G. Legal and authenticity
+
+Allow the business to display its authenticity, sourcing, shipping and return policies accurately.
+
+Use brand trademarks only in connection with genuine products and do not imply official affiliation or endorsement without authorization.
+
+⸻
+
+21. DATABASE ARCHITECTURE
+
+Create a properly structured relational database.
+
+Required tables:
+
+1. profiles
+2. user_roles
+3. brands
+4. categories
+5. products
+6. product_images
+7. product_variants
+8. inventory
+9. inventory_movements
+10. collections
+11. collection_products
+12. homepage_showcase
+13. carts
+14. cart_items
+15. wishlists
+16. wishlist_items
+17. addresses
+18. orders
+19. order_items
+20. payments
+21. invoices
+22. shipments
+23. order_status_history
+24. return_requests
+25. notifications
+26. analytics_sessions
+27. promotional_banners
+28. store_settings
+29. admin_audit_logs
+
+Use appropriate foreign keys, unique constraints, indexes and timestamps.
+
+Use transactions for checkout, stock deductions and payment-related updates.
+
+Implement Supabase Row Level Security.
+
+Customers must only access their own private records.
+
+Admins must have properly verified server-side permissions.
+
+Do not rely on hiding buttons in the frontend as a security measure.
+
+⸻
+
+22. PERFORMANCE AND SECURITY
+
+Mandatory requirements:
+
+* Optimized images.
+* Lazy loading.
+* Responsive image sizes.
+* Server-side validation.
+* Secure API routes.
+* Authentication checks.
+* Role-based authorization.
+* Rate limiting on sensitive endpoints.
+* Input sanitization.
+* Secure environment variables.
+* Database RLS.
+* Payment webhook verification.
+* Error handling.
+* Logging.
+* Audit trails.
+* SEO metadata.
+* Accessibility.
+* Secure file upload validation.
+
+The 3D scene must have a lightweight fallback for devices that cannot render it efficiently.
+
+Do not sacrifice checkout reliability for animations.
+
+⸻
+
+23. REQUIRED CUSTOMER PAGES
+
+Build all of these:
+
+* Homepage.
+* Brand listing.
+* Brand detail.
+* Category listing.
+* Search.
+* Product detail.
+* Wishlist.
+* Cart.
+* Checkout.
+* Payment result.
+* Order confirmation.
+* Order tracking.
+* Customer account.
+* Address book.
+* Order history.
+* Size guide.
+* About/story.
+* Contact.
+* Privacy policy.
+* Terms.
+* Shipping and returns.
+
+24. REQUIRED ADMIN PAGES
+
+Build all of these:
+
+* Admin login/access.
+* Dashboard overview.
+* Order control.
+* Order details.
+* Product management.
+* Add/edit product.
+* Inventory management.
+* Brand management.
+* Category management.
+* Collection management.
+* Homepage 3D showcase.
+* Promotional banner management.
+* Customer management.
+* Invoice management.
+* Reports and analytics.
+* Store settings.
+* Admin activity logs.
+
+⸻
+
+25. DESIGN QUALITY REQUIREMENTS — EXTREMELY IMPORTANT
+
+I do not want a generic AI-generated website.
+
+Avoid:
+
+* Generic purple gradients.
+* Random glassmorphism.
+* Overused rounded cards.
+* Huge meaningless headings.
+* Random decorative icons.
+* Excessive shadows.
+* Unnecessary floating elements.
+* Generic AI-style logos.
+* Inconsistent fonts.
+* Stock photos that do not match the products.
+* Fake product imagery.
+* Fake analytics.
+* Fake functionality.
+* Dead buttons.
+* Placeholder sections presented as finished features.
+
+Instead, focus on:
+
+* Strong editorial composition.
+* Exceptional typography.
+* Realistic garment presentation.
+* High-quality photography.
+* Intentional whitespace.
+* Premium spacing.
+* Refined micro-interactions.
+* Consistent colour usage.
+* Beautiful mobile navigation.
+* Fast, responsive interactions.
+
+Every screen must feel like part of the same luxury fashion brand.
+
+⸻
+
+26. DEVELOPMENT EXECUTION PLAN
+
+Do not attempt to generate everything in one unstructured pass.
+
+Work in the following phases.
+
+PHASE 1 — Brand and frontend foundation
+
+* Set up the project.
+* Configure the design system.
+* Implement typography.
+* Implement navigation.
+* Build responsive homepage.
+* Build the 3D hanger rail.
+* Build category and collection sections.
+* Build product listing and product detail pages.
+
+First establish visual quality.
+
+PHASE 2 — Backend and authentication
+
+* Configure Supabase.
+* Create database schema.
+* Implement Google OAuth.
+* Implement first-time profile setup.
+* Implement customer account.
+* Configure storage.
+* Implement RLS policies.
+
+PHASE 3 — Shopping functionality
+
+* Product variants.
+* Inventory.
+* Cart.
+* Wishlist.
+* Checkout.
+* Address management.
+* Map integration.
+
+PHASE 4 — Payments and invoices
+
+* Razorpay test integration.
+* Secure payment verification.
+* Webhook handling.
+* Order creation.
+* Automatic PDF invoice.
+* Barcode and QR generation.
+
+PHASE 5 — Admin dashboard
+
+* Admin authentication.
+* Dashboard.
+* Product management.
+* Stock management.
+* Brand management.
+* Homepage showcase management.
+* Order control.
+* Invoice management.
+* Reports.
+
+PHASE 6 — Order tracking and notifications
+
+* Customer tracking.
+* Status updates.
+* Shipment management.
+* Notifications.
+* Return and refund workflows.
+
+PHASE 7 — Testing and deployment
+
+Test the complete user journey:
+
+1. User visits website.
+2. User signs in with Google.
+3. User completes profile.
+4. User browses brands.
+5. User opens a product.
+6. User selects size and colour.
+7. User adds it to wishlist.
+8. User adds it to cart.
+9. User enters delivery details.
+10. User selects map location or manually enters address.
+11. User completes test payment.
+12. Payment is verified server-side.
+13. Order is created and confirmed.
+14. Invoice is generated.
+15. Admin sees the order.
+16. Admin marks the order packed.
+17. Admin marks it shipped.
+18. Customer sees the updated status.
+19. Customer receives notifications.
+20. Admin downloads and prints the invoice.
+
+Test mobile responsiveness, payment failures, insufficient stock, duplicate webhooks, authentication failures and unauthorized admin access.
+
+⸻
+
+27. FINAL ACCEPTANCE CRITERIA
+
+The project is not complete until:
+
+* The customer website is fully responsive.
+* The SELECTIVE ONE branding is consistent.
+* The interactive 3D clothing rail works.
+* Admin can upload products and configure the rail.
+* Google login works.
+* Customer profiles persist.
+* Products and variants load from the database.
+* Cart and wishlist work.
+* Stock is accurately maintained.
+* Checkout validates all information.
+* Razorpay payment verification works in test mode.
+* Orders appear in the admin dashboard.
+* Admin can manage the order lifecycle.
+* PDF invoices are automatically generated.
+* Barcode and QR codes work.
+* Customers can track orders.
+* Reports use real data.
+* Admin permissions are secure.
+* No important buttons are decorative or non-functional.
+
+Do not mark a feature complete merely because its UI exists.
+
+⸻
+
+28. IMPORTANT INSTRUCTIONS TO THE AI AGENT
+
+Before coding:
+
+1. Inspect the existing project and understand its structure.
+2. Identify the current framework and dependencies.
+3. Preserve working code.
+4. Identify missing environment variables and integrations.
+5. Create an implementation plan.
+6. Start building in phases.
+
+Do not overwrite existing work unnecessarily.
+
+Do not hardcode product data, customer data, orders or analytics.
+
+Use database-driven content.
+
+Use realistic temporary seed data only for development and clearly distinguish it from production data.
+
+If API credentials are unavailable, build the integration using sandbox mode or a clearly labelled configuration placeholder. Never pretend a payment or external integration is working when it is not.
+
+After each phase:
+
+* Run the application.
+* Test the relevant functionality.
+* Fix errors.
+* Check mobile responsiveness.
+* Report completed features and remaining work.
+
+Do not stop after producing the homepage.
+
+THE FINAL GOAL:
+
+Build SELECTIVE ONE into a fully functional, premium, mobile-first fashion commerce platform with a signature interactive 3D clothing rail, sophisticated editorial design, complete shopping functionality and a powerful order-management backend.
+
+The customer experience must feel luxurious, effortless and memorable.
+
+The admin experience must be practical, fast and reliable.
+
+The visual quality must be exceptional, but functionality, security and maintainability are equally important.
+
+Build the actual application. Do not deliver just a prototype or design mockup.

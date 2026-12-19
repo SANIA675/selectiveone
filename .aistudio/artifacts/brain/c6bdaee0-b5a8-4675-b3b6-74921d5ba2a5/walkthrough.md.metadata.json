@@ -1,0 +1,5 @@
+{
+  "summary": "Security review summary and step-by-step verification for deployment readiness, including CSV export defense, safe image URL checks, server-side admin ID token verification, rate limiting, and Firestore rules hardening.",
+  "updatedAt": "2026-12-19T07:49:51.295243170Z",
+  "userFacing": true
+}
