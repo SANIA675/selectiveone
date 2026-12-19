@@ -251,7 +251,7 @@ const getInitialState = (): PersistedState => {
           movements: parsed.movements ?? SEED_MOVEMENTS,
           user: SEED_USER,
           railSettings: parsed.railSettings ?? SEED_RAIL_SETTINGS,
-          storeSettings: parsed.storeSettings ?? SEED_STORE_SETTINGS,
+          storeSettings: { ...SEED_STORE_SETTINGS, ...(parsed.storeSettings ?? {}) },
           recentSearches: parsed.recentSearches ?? ['Lacoste Oxford', 'Armani Exchange', 'Aston Martin Polo'],
         };
       }
@@ -364,7 +364,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                     : mergeById(catalog.categories, SEED_CATEGORIES)
                   : prev.categories,
               railSettings: catalog.railSettings ?? prev.railSettings,
-              storeSettings: catalog.storeSettings ?? prev.storeSettings,
+              storeSettings: catalog.storeSettings
+                ? { ...SEED_STORE_SETTINGS, ...prev.storeSettings, ...catalog.storeSettings }
+                : prev.storeSettings,
             };
           });
         }

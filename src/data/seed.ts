@@ -650,11 +650,13 @@ export const SEED_STORE_SETTINGS: StoreSettings = {
   businessName: 'SELECTIVE ONE',
   address: '14 Lavelle Road, Indiranagar Studio, Bengaluru, Karnataka 560001',
   contactEmail: 'concierge@selectiveone.in',
-  contactPhone: '+91 80 4120 0910',
+  contactPhone: '+91 93534 66425',
   gstin: 'CONFIGURABLE-IN-SETTINGS',
   taxRatePercent: 12,
   freeShippingThreshold: 2500,
   shippingFee: 149,
+  whatsappNumber: '9353466425',
+  instagramUrl: 'https://www.instagram.com/',
 };
 
 export const SEED_USER: UserProfile = {

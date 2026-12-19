@@ -24,6 +24,45 @@ export function isSafeImageUrl(url: string): boolean {
 }
 
 /**
+ * Normalize a phone number into a safe wa.me chat URL (prepends 91 for 10-digit Indian numbers).
+ */
+export function buildWhatsAppUrl(phone?: string, message?: string): string {
+  const digits = String(phone ?? '').replace(/\D/g, '');
+  if (!digits || digits.length < 10 || digits.length > 15) return '';
+  const full = digits.length === 10 ? `91${digits}` : digits;
+  const base = `https://wa.me/${full}`;
+  return message ? `${base}?text=${encodeURIComponent(message)}` : base;
+}
+
+/**
+ * Normalize an Instagram handle (@brand / brand) or full https://instagram.com/... URL.
+ * Rejects non-HTTPS or non-Instagram origins so admin edits cannot inject javascript: links.
+ */
+export function normalizeInstagramUrl(input?: string): string {
+  const raw = String(input ?? '').trim();
+  if (!raw) return '';
+  if (raw.startsWith('@')) {
+    const handle = raw.slice(1).replace(/[^a-zA-Z0-9._]/g, '');
+    return handle ? `https://www.instagram.com/${handle}/` : '';
+  }
+  if (/^[a-zA-Z0-9._]{1,40}$/.test(raw)) {
+    return `https://www.instagram.com/${raw}/`;
+  }
+  try {
+    const parsed = new URL(raw);
+    if (
+      parsed.protocol === 'https:' &&
+      /(^|\.)instagram\.com$/i.test(parsed.hostname)
+    ) {
+      return parsed.toString();
+    }
+  } catch {
+    return '';
+  }
+  return '';
+}
+
+/**
  * Downscale a raster image File in the browser into a compact data URL
  * so uploads stay fast and comfortably under Firestore's 1 MB document cap.
  */

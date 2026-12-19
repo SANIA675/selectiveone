@@ -1,5 +1,6 @@
 import React from 'react';
 import { useStore } from '../context/StoreContext';
+import { buildWhatsAppUrl, normalizeInstagramUrl } from '../utils/security';
 import { BrandWordmark } from './Icons';
 
 export const Footer: React.FC = () => {
@@ -8,6 +9,11 @@ export const Footer: React.FC = () => {
   const activeCategories = [...categories]
     .filter((c) => c.active)
     .sort((a, b) => a.order - b.order);
+  const whatsappUrl = buildWhatsAppUrl(
+    storeSettings.whatsappNumber ?? '9353466425',
+    `Hi ${storeSettings.businessName || 'SELECTIVE ONE'}, I'd like to enquire about your collection.`
+  );
+  const instagramUrl = normalizeInstagramUrl(storeSettings.instagramUrl);
 
   return (
     <footer className="w-full bg-beige-deep/55 border-t border-border-warm mt-10">
@@ -79,6 +85,30 @@ export const Footer: React.FC = () => {
             <br />
             <span className="text-taupe text-[12px]">Bengaluru · Mon–Sat 10–7 IST</span>
           </p>
+          {(whatsappUrl || instagramUrl) && (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {whatsappUrl && (
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-[#25D366] text-white text-[10.5px] font-semibold uppercase tracking-[0.08em] hover:brightness-95 transition"
+                >
+                  WhatsApp
+                </a>
+              )}
+              {instagramUrl && (
+                <a
+                  href={instagramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-gradient-to-tr from-[#F58529] via-[#DD2A7B] to-[#8134AF] text-white text-[10.5px] font-semibold uppercase tracking-[0.08em] hover:brightness-95 transition"
+                >
+                  Instagram
+                </a>
+              )}
+            </div>
+          )}
         </div>
       </div>
 

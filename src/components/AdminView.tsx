@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -26,9 +26,11 @@ import { useStore } from '../context/StoreContext';
 import { formatINR, SIZES } from '../data/seed';
 import { Brand, Category, CategoryIconKey, CategorySlug, OrderStatus, Product } from '../types/store';
 import {
+  buildWhatsAppUrl,
   csvSafeCell,
   isSafeImageUrl,
   knockoutWhiteToHangerPng,
+  normalizeInstagramUrl,
   prepareHangerCutout,
   readAndResizeImageFile,
 } from '../utils/security';
@@ -101,6 +103,7 @@ export const AdminView: React.FC = () => {
   const [courierDraft, setCourierDraft] = useState<Record<string, { courier: string; awb: string }>>({});
   const [newProdName, setNewProdName] = useState('');
   const [newProdPrice, setNewProdPrice] = useState('2990');
+  const [newProdOriginalPrice, setNewProdOriginalPrice] = useState('4490');
   const [newProdColor, setNewProdColor] = useState('');
   const [newProdCat, setNewProdCat] = useState<CategorySlug>('shirts');
   const [newProdBrand, setNewProdBrand] = useState('b-ax');
@@ -117,6 +120,18 @@ export const AdminView: React.FC = () => {
   const [bgTolerance, setBgTolerance] = useState(32);
   const [convertingProductId, setConvertingProductId] = useState<string | null>(null);
   const [confirmDeleteProdId, setConfirmDeleteProdId] = useState<string | null>(null);
+  const [editingPriceId, setEditingPriceId] = useState<string | null>(null);
+  const [priceDraft, setPriceDraft] = useState<{ mainPrice: string; sellingPrice: string }>({
+    mainPrice: '',
+    sellingPrice: '',
+  });
+  const [whatsappDraft, setWhatsappDraft] = useState(storeSettings.whatsappNumber ?? '9353466425');
+  const [instagramDraft, setInstagramDraft] = useState(storeSettings.instagramUrl ?? 'https://www.instagram.com/');
+
+  useEffect(() => {
+    setWhatsappDraft(storeSettings.whatsappNumber ?? '9353466425');
+    setInstagramDraft(storeSettings.instagramUrl ?? 'https://www.instagram.com/');
+  }, [storeSettings.whatsappNumber, storeSettings.instagramUrl]);
 
   // Category & Brand form state
   const [newCatName, setNewCatName] = useState('');
@@ -309,7 +324,12 @@ export const AdminView: React.FC = () => {
       category: newProdCat,
       colorName: color,
       colorHex: '#DDD2C1',
-      price: Math.max(499, Math.min(500000, Number(newProdPrice) || 2990)),
+      price: Math.max(1, Math.min(500000, Number(newProdPrice) || 2990)),
+      ...(() => {
+        const sellVal = Math.max(1, Math.min(500000, Number(newProdPrice) || 2990));
+        const mainVal = Number(newProdOriginalPrice) || 0;
+        return mainVal > sellVal ? { originalPrice: Math.min(500000, mainVal) } : {};
+      })(),
       image: primaryImg,
       gallery: galleryImgs,
       description: 'Added via SELECTIVE ONE Admin Catalogue.',
@@ -746,7 +766,7 @@ export const AdminView: React.FC = () => {
             </div>
 
             <div className="grid sm:grid-cols-12 gap-3 items-end">
-              <label className="sm:col-span-5 block">
+              <label className="sm:col-span-3 block">
                 <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-taupe">
                   Product Name
                 </span>
@@ -773,11 +793,25 @@ export const AdminView: React.FC = () => {
               </label>
               <label className="sm:col-span-2 block">
                 <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-taupe">
-                  Price (₹)
+                  Main Price / MRP (₹)
                 </span>
                 <input
                   type="number"
-                  min={499}
+                  min={0}
+                  max={500000}
+                  placeholder="Optional"
+                  value={newProdOriginalPrice}
+                  onChange={(e) => setNewProdOriginalPrice(e.target.value)}
+                  className="mt-1 w-full h-10 px-2.5 rounded-xl bg-white border border-border-warm text-[13px] tabular-nums"
+                />
+              </label>
+              <label className="sm:col-span-2 block">
+                <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-taupe">
+                  Selling Price (₹)
+                </span>
+                <input
+                  type="number"
+                  min={1}
                   max={500000}
                   value={newProdPrice}
                   onChange={(e) => setNewProdPrice(e.target.value)}
@@ -969,9 +1003,98 @@ export const AdminView: React.FC = () => {
                         </button>
                       )}
                     </div>
-                    <p className="text-[12.5px] font-semibold text-ink tabular-nums">
-                      {formatINR(prod.price)}
-                    </p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2 tabular-nums">
+                      <span className="text-[13.5px] font-bold text-ink">
+                        {formatINR(prod.price)}
+                      </span>
+                      {prod.originalPrice && prod.originalPrice > prod.price && (
+                        <>
+                          <span className="price-strike text-[11.5px] text-taupe">
+                            {formatINR(prod.originalPrice)}
+                          </span>
+                          <span className="discount-sticker inline-flex items-center px-1.5 py-0.5 rounded bg-[#991B1B] text-ivory text-[9px] font-extrabold uppercase tracking-[0.08em]">
+                            {Math.round(((prod.originalPrice - prod.price) / prod.originalPrice) * 100)}% OFF
+                          </span>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (editingPriceId === prod.id) {
+                            setEditingPriceId(null);
+                          } else {
+                            setEditingPriceId(prod.id);
+                            setPriceDraft({
+                              mainPrice: String(prod.originalPrice ?? ''),
+                              sellingPrice: String(prod.price),
+                            });
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-border-warm text-[10px] font-semibold uppercase tracking-[0.08em] text-navy hover:border-ink"
+                      >
+                        <Tag className="w-2.5 h-2.5" />
+                        {editingPriceId === prod.id ? 'Close' : 'Edit Price'}
+                      </button>
+                    </div>
+                    {editingPriceId === prod.id && (
+                      <div className="mt-2.5 p-3 rounded-xl bg-beige/75 border border-border-warm flex flex-wrap items-end gap-2.5">
+                        <label className="block">
+                          <span className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-taupe">
+                            Main Price / MRP (₹)
+                          </span>
+                          <input
+                            type="number"
+                            min={0}
+                            max={500000}
+                            value={priceDraft.mainPrice}
+                            placeholder="Optional"
+                            onChange={(e) => setPriceDraft((d) => ({ ...d, mainPrice: e.target.value }))}
+                            className="mt-0.5 w-28 h-8 px-2 rounded-lg bg-white border border-border-warm text-[12px] tabular-nums"
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-taupe">
+                            Selling Price (₹)
+                          </span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={500000}
+                            value={priceDraft.sellingPrice}
+                            onChange={(e) => setPriceDraft((d) => ({ ...d, sellingPrice: e.target.value }))}
+                            className="mt-0.5 w-28 h-8 px-2 rounded-lg bg-white border border-border-warm text-[12px] tabular-nums"
+                          />
+                        </label>
+                        {Number(priceDraft.mainPrice) > Number(priceDraft.sellingPrice) && Number(priceDraft.sellingPrice) > 0 && (
+                          <div className="flex items-center gap-1.5 h-8 tabular-nums">
+                            <span className="price-strike text-[11px] text-taupe">
+                              {formatINR(Number(priceDraft.mainPrice))}
+                            </span>
+                            <span className="discount-sticker px-1.5 py-0.5 rounded bg-[#991B1B] text-ivory text-[9px] font-extrabold uppercase">
+                              {Math.round(((Number(priceDraft.mainPrice) - Number(priceDraft.sellingPrice)) / Number(priceDraft.mainPrice)) * 100)}% OFF
+                            </span>
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const sell = Math.max(1, Math.min(500000, Number(priceDraft.sellingPrice) || prod.price));
+                            const main = Number(priceDraft.mainPrice) || 0;
+                            const nextProd: Product = { ...prod, price: sell };
+                            if (main > sell) {
+                              nextProd.originalPrice = Math.min(500000, main);
+                            } else {
+                              delete nextProd.originalPrice;
+                            }
+                            upsertProduct(nextProd);
+                            setEditingPriceId(null);
+                          }}
+                          className="h-8 px-3.5 rounded-lg bg-cta text-ivory text-[10.5px] font-semibold uppercase tracking-[0.1em] hover:bg-navy"
+                        >
+                          Save Price
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -1166,14 +1289,28 @@ export const AdminView: React.FC = () => {
                   </label>
                 </div>
 
-                <div className="grid sm:grid-cols-3 gap-3">
+                <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <label className="block">
                     <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-taupe">
-                      Price (₹)
+                      Main Price / MRP (₹)
                     </span>
                     <input
                       type="number"
-                      min={499}
+                      min={0}
+                      max={500000}
+                      placeholder="e.g. 4990"
+                      value={newProdOriginalPrice}
+                      onChange={(e) => setNewProdOriginalPrice(e.target.value)}
+                      className="mt-1 w-full h-10 px-3 rounded-xl bg-white border border-border-warm text-[13.5px] tabular-nums"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-taupe">
+                      Selling Price (₹)
+                    </span>
+                    <input
+                      type="number"
+                      min={1}
                       max={500000}
                       value={newProdPrice}
                       onChange={(e) => setNewProdPrice(e.target.value)}
@@ -1211,6 +1348,23 @@ export const AdminView: React.FC = () => {
                     </select>
                   </label>
                 </div>
+
+                {Number(newProdOriginalPrice) > Number(newProdPrice) && Number(newProdPrice) > 0 && (
+                  <div className="inline-flex flex-wrap items-center gap-2.5 px-3.5 py-2 rounded-xl bg-beige/70 border border-border-warm/80 tabular-nums">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-taupe">
+                      Live Price Preview:
+                    </span>
+                    <span className="text-[14px] font-extrabold text-ink">
+                      {formatINR(Number(newProdPrice))}
+                    </span>
+                    <span className="price-strike text-[12px] text-taupe">
+                      {formatINR(Number(newProdOriginalPrice))}
+                    </span>
+                    <span className="discount-sticker px-2 py-0.5 rounded bg-[#991B1B] text-ivory text-[9.5px] font-extrabold uppercase tracking-[0.1em]">
+                      {Math.round(((Number(newProdOriginalPrice) - Number(newProdPrice)) / Number(newProdOriginalPrice)) * 100)}% OFF
+                    </span>
+                  </div>
+                )}
 
                 {photoStatusMsg && (
                   <p className="text-[12px] text-navy bg-[#ECFDF5]/80 border border-navy/15 rounded-xl px-3.5 py-2.5 flex items-center gap-2">
@@ -1630,6 +1784,78 @@ export const AdminView: React.FC = () => {
                   </div>
                 ))}
               </div>
+            </div>
+          </div>
+
+          <div className="bg-ivory border border-border-warm rounded-2xl p-6 space-y-4">
+            <div>
+              <h2 className="font-serif text-[24px] text-ink">WhatsApp &amp; Instagram Links</h2>
+              <p className="text-[12px] text-taupe mt-0.5">
+                Updates the floating WhatsApp &amp; Instagram buttons across the entire storefront immediately.
+              </p>
+            </div>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <label className="block">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-taupe">
+                  WhatsApp Number (with or without +91)
+                </span>
+                <input
+                  value={whatsappDraft}
+                  maxLength={24}
+                  placeholder="9353466425"
+                  onChange={(e) => setWhatsappDraft(e.target.value)}
+                  className="mt-1 w-full h-10 px-3 rounded-xl bg-white border border-border-warm text-[13.5px] tabular-nums"
+                />
+                {buildWhatsAppUrl(whatsappDraft) && (
+                  <a
+                    href={buildWhatsAppUrl(whatsappDraft)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-1.5 inline-block text-[11px] font-semibold text-[#128C4A] hover:underline"
+                  >
+                    Test chat link → {buildWhatsAppUrl(whatsappDraft)}
+                  </a>
+                )}
+              </label>
+              <label className="block">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-taupe">
+                  Instagram Page URL or @Handle
+                </span>
+                <input
+                  value={instagramDraft}
+                  maxLength={240}
+                  placeholder="https://www.instagram.com/yourhandle/"
+                  onChange={(e) => setInstagramDraft(e.target.value)}
+                  className="mt-1 w-full h-10 px-3 rounded-xl bg-white border border-border-warm text-[13.5px]"
+                />
+                {normalizeInstagramUrl(instagramDraft) && (
+                  <a
+                    href={normalizeInstagramUrl(instagramDraft)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-1.5 inline-block text-[11px] font-semibold text-[#B4236C] hover:underline"
+                  >
+                    Test Instagram link → {normalizeInstagramUrl(instagramDraft)}
+                  </a>
+                )}
+              </label>
+            </div>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  const cleanWa = whatsappDraft.replace(/[^0-9+]/g, '').slice(0, 24);
+                  const cleanIg = normalizeInstagramUrl(instagramDraft);
+                  updateStoreSettings({
+                    whatsappNumber: cleanWa,
+                    instagramUrl: cleanIg,
+                    contactPhone: cleanWa ? `+91 ${cleanWa.replace(/^(\+?91)/, '').slice(0, 5)} ${cleanWa.replace(/^(\+?91)/, '').slice(5)}`.trim() : storeSettings.contactPhone,
+                  });
+                }}
+                className="h-10 px-6 rounded-xl bg-cta text-ivory text-[11px] font-semibold uppercase tracking-[0.14em] hover:bg-navy"
+              >
+                Save WhatsApp &amp; Instagram
+              </button>
             </div>
           </div>
 

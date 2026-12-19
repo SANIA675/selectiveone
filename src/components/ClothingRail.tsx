@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { formatINR } from '../data/seed';
 
 /**
  * Interactive 3D perspective showroom clothing rail matching the reference image.
@@ -272,6 +273,21 @@ export const ClothingRail: React.FC = () => {
         <p className="text-[11px] sm:text-[11.5px] font-medium tracking-[0.22em] uppercase text-ink/75">
           {selected.shortLabel}
         </p>
+        <div className="mt-1 flex flex-wrap items-center justify-center gap-2 tabular-nums">
+          <span className="text-[14px] sm:text-[15px] font-extrabold text-ink">
+            {formatINR(selected.price)}
+          </span>
+          {selected.originalPrice && selected.originalPrice > selected.price && (
+            <>
+              <span className="price-strike text-[12px] sm:text-[12.5px] font-medium text-ink/55">
+                {formatINR(selected.originalPrice)}
+              </span>
+              <span className="discount-sticker inline-flex items-center px-2 py-0.5 rounded bg-[#991B1B] text-ivory text-[9.5px] font-extrabold tracking-[0.1em] uppercase">
+                {Math.round(((selected.originalPrice - selected.price) / selected.originalPrice) * 100)}% OFF
+              </span>
+            </>
+          )}
+        </div>
 
         <div className="mt-2.5 flex items-center justify-between sm:justify-center sm:gap-12 gap-3 px-2 sm:px-0">
           <button

@@ -9,6 +9,7 @@ import { HomeView } from './components/HomeView';
 import { InvoiceModal } from './components/InvoiceModal';
 import { ProductDetailView } from './components/ProductDetailView';
 import { ShopView } from './components/ShopView';
+import { SocialFloatingButtons } from './components/SocialFloatingButtons';
 import {
   LookbookView,
   SizeGuideModal,
@@ -36,6 +37,8 @@ const StoreShell: React.FC = () => {
       </div>
 
       <Footer />
+
+      <SocialFloatingButtons />
 
       <CartDrawer />
       <CheckoutModal />

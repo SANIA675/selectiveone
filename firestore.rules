@@ -88,7 +88,9 @@ service cloud.firestore {
         && (!('gstin' in d) || (d.gstin is string && d.gstin.size() <= 40))
         && (!('taxRatePercent' in d) || (d.taxRatePercent is number && d.taxRatePercent >= 0 && d.taxRatePercent <= 50))
         && (!('freeShippingThreshold' in d) || (d.freeShippingThreshold is number && d.freeShippingThreshold >= 0 && d.freeShippingThreshold <= 100000))
-        && (!('shippingFee' in d) || (d.shippingFee is number && d.shippingFee >= 0 && d.shippingFee <= 5000));
+        && (!('shippingFee' in d) || (d.shippingFee is number && d.shippingFee >= 0 && d.shippingFee <= 5000))
+        && (!('whatsappNumber' in d) || (d.whatsappNumber is string && d.whatsappNumber.size() <= 24))
+        && (!('instagramUrl' in d) || (d.instagramUrl is string && d.instagramUrl.size() <= 240 && (d.instagramUrl.size() == 0 || d.instagramUrl.matches('^https://([^\\s]*\\.)?instagram\\.com/.*$') || d.instagramUrl.matches('^@?[a-zA-Z0-9._]{1,40}$'))));
     }
 
     function isValidBrand(d) {

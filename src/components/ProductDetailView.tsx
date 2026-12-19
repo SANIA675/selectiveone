@@ -11,6 +11,7 @@ import {
 import { useStore } from '../context/StoreContext';
 import { formatINR } from '../data/seed';
 import { SizeCode } from '../types/store';
+import { buildWhatsAppUrl } from '../utils/security';
 import { ProductCard } from './ProductCard';
 import { ProductReviewsSection } from './ProductReviewsSection';
 
@@ -25,6 +26,7 @@ export const ProductDetailView: React.FC = () => {
     toggleWishlist,
     setSizeGuideModalOpen,
     getProductRating,
+    storeSettings,
   } = useStore();
 
   const product =
@@ -172,17 +174,17 @@ export const ProductDetailView: React.FC = () => {
               )}
             </button>
 
-            <div className="mt-4 flex items-baseline gap-3 tabular-nums">
-              <span className="text-[24px] font-bold text-ink">
+            <div className="mt-4 flex flex-wrap items-center gap-3 tabular-nums">
+              <span className="text-[26px] font-extrabold text-ink">
                 {formatINR(product.price)}
               </span>
               {product.originalPrice && product.originalPrice > product.price && (
                 <>
-                  <span className="text-[15px] text-taupe line-through">
+                  <span className="price-strike text-[16px] font-medium text-taupe">
                     {formatINR(product.originalPrice)}
                   </span>
-                  <span className="text-[12px] font-semibold text-bronze">
-                    Save {formatINR(product.originalPrice - product.price)}
+                  <span className="discount-sticker inline-flex items-center px-2.5 py-1 rounded-md bg-[#991B1B] text-ivory text-[10.5px] font-extrabold tracking-[0.12em] uppercase">
+                    {Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)}% OFF · Save {formatINR(product.originalPrice - product.price)}
                   </span>
                 </>
               )}
@@ -304,6 +306,22 @@ export const ProductDetailView: React.FC = () => {
             >
               Buy Now
             </button>
+            {(() => {
+              const waLink = buildWhatsAppUrl(
+                storeSettings.whatsappNumber ?? '9353466425',
+                `Hi ${storeSettings.businessName || 'SELECTIVE ONE'}, I'm interested in ${product.brandName} — ${product.name} (${product.colorName})${selectedSize ? `, Size ${selectedSize}` : ''} priced at ${formatINR(product.price)}.`
+              );
+              return waLink ? (
+                <a
+                  href={waLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full h-11 rounded-full bg-[#25D366]/12 border border-[#25D366]/45 text-[#128C4A] hover:bg-[#25D366] hover:text-white text-[11.5px] font-bold tracking-[0.14em] uppercase inline-flex items-center justify-center gap-2 transition-colors"
+                >
+                  Order / Enquire on WhatsApp
+                </a>
+              ) : null;
+            })()}
           </div>
 
           {/* Description & Details */}

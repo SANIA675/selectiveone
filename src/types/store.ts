@@ -225,6 +225,8 @@ export interface StoreSettings {
   taxRatePercent: number;
   freeShippingThreshold: number;
   shippingFee: number;
+  whatsappNumber?: string;
+  instagramUrl?: string;
 }
 
 export type FitFeedback = 'Runs Small' | 'True to Size' | 'Runs Large' | '';

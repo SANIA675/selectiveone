@@ -52,6 +52,12 @@ export const ProductCard: React.FC<{ product: Product }> = ({ product }) => {
           <Heart className="w-4 h-4" strokeWidth={1.6} fill={saved ? '#171717' : 'none'} />
         </button>
 
+        {discountPct > 0 && (
+          <div className="discount-sticker absolute top-2.5 left-2.5 px-2.5 py-1 rounded-md bg-[#991B1B] text-ivory text-[10px] font-extrabold tracking-[0.12em] uppercase tabular-nums">
+            {discountPct}% OFF
+          </div>
+        )}
+
         {totalStock === 0 && (
           <div className="absolute bottom-2.5 left-2.5 text-[10px] font-semibold tracking-[0.14em] uppercase text-ivory bg-ink/80 px-2.5 py-1 rounded">
             Sold Out
@@ -73,17 +79,17 @@ export const ProductCard: React.FC<{ product: Product }> = ({ product }) => {
           {product.name}
         </button>
 
-        <div className="mt-1.5 flex items-baseline gap-2 tabular-nums">
-          <span className="text-[14px] font-semibold text-ink">
+        <div className="mt-1.5 flex flex-wrap items-baseline gap-2 tabular-nums">
+          <span className="text-[14.5px] font-bold text-ink">
             {formatINR(product.price)}
           </span>
           {product.originalPrice && product.originalPrice > product.price && (
             <>
-              <span className="text-[12px] text-taupe line-through">
+              <span className="price-strike text-[12px] font-medium text-taupe">
                 {formatINR(product.originalPrice)}
               </span>
-              <span className="text-[11px] font-semibold text-bronze">
-                -{discountPct}%
+              <span className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#991B1B]">
+                Save {formatINR(product.originalPrice - product.price)}
               </span>
             </>
           )}

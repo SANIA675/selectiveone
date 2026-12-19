@@ -2,14 +2,18 @@ import React, { useState } from 'react';
 import {
   Bell,
   Check,
+  CheckCircle2,
+  Clock,
   FileText,
   Heart,
   Lock,
   LogOut,
   MapPin,
   Package,
+  PackageCheck,
   RotateCcw,
   Trash2,
+  Truck,
   User,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
@@ -265,30 +269,156 @@ export const AccountView: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Progress Timeline */}
-                {currentIdx >= 0 && (
-                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                    {LIFECYCLE_STEPS.map((st, idx) => {
-                      const done = idx <= currentIdx;
-                      return (
-                        <div key={st} className="flex flex-col gap-1.5">
+                {/* Animated Order Tracking Progress */}
+                {currentIdx >= 0 && (() => {
+                  const pct =
+                    LIFECYCLE_STEPS.length > 1
+                      ? (currentIdx / (LIFECYCLE_STEPS.length - 1)) * 100
+                      : 0;
+                  const isDelivered = order.status === 'Delivered';
+                  const isTransit =
+                    order.status === 'Shipped' || order.status === 'Out for Delivery';
+                  const ActiveIcon = isDelivered
+                    ? CheckCircle2
+                    : isTransit
+                    ? Truck
+                    : order.status === 'Packed'
+                    ? PackageCheck
+                    : Clock;
+                  return (
+                    <div className="rounded-2xl bg-beige/65 border border-border-warm/80 p-4 sm:p-5 space-y-5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-ink">
+                          <span className="relative flex h-2.5 w-2.5">
+                            {!isDelivered && (
+                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-bronze opacity-75" />
+                            )}
+                            <span
+                              className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
+                                isDelivered ? 'bg-[#15803D]' : 'bg-bronze'
+                              }`}
+                            />
+                          </span>
+                          {isDelivered ? 'Delivered' : `Live Status · ${order.status}`}
+                        </div>
+                        <span className="text-[11px] font-semibold text-taupe tabular-nums">
+                          Step {currentIdx + 1} of {LIFECYCLE_STEPS.length}
+                        </span>
+                      </div>
+
+                      {/* Animated track + floating courier marker */}
+                      <div className="relative pt-7 pb-1 mx-2 sm:mx-4">
+                        <div
+                          className="tracking-parcel-bob absolute top-0 z-20 transition-all duration-700 ease-out"
+                          style={{ left: `${pct}%` }}
+                        >
                           <div
-                            className={`h-1.5 rounded-full ${
-                              done ? 'bg-cta' : 'bg-ink/12'
-                            }`}
-                          />
-                          <span
-                            className={`text-[10px] font-semibold uppercase tracking-[0.06em] ${
-                              done ? 'text-ink' : 'text-taupe/70'
+                            className={`w-7 h-7 rounded-full flex items-center justify-center shadow-[0_6px_16px_rgba(20,25,31,0.28)] border border-ivory ${
+                              isDelivered ? 'bg-[#15803D] text-white' : 'bg-cta text-ivory'
                             }`}
                           >
-                            {st}
-                          </span>
+                            <ActiveIcon className="w-3.5 h-3.5" strokeWidth={2} />
+                          </div>
                         </div>
-                      );
-                    })}
-                  </div>
-                )}
+
+                        <div className="relative h-2 rounded-full bg-ink/10 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all duration-700 ease-out ${
+                              isDelivered ? 'bg-[#15803D]' : 'tracking-fill-shimmer'
+                            }`}
+                            style={{ width: `${Math.max(4, pct)}%` }}
+                          />
+                        </div>
+
+                        {/* Node dots aligned cleanly along track */}
+                        <div className="absolute inset-x-0 top-[25px] flex items-center justify-between">
+                          {LIFECYCLE_STEPS.map((st, idx) => {
+                            const done = idx < currentIdx;
+                            const current = idx === currentIdx;
+                            return (
+                              <div
+                                key={st}
+                                className={`relative w-3.5 h-3.5 rounded-full flex items-center justify-center transition-all duration-500 ${
+                                  done
+                                    ? isDelivered
+                                      ? 'bg-[#15803D] text-white'
+                                      : 'bg-cta text-ivory'
+                                    : current
+                                    ? `${isDelivered ? 'bg-[#15803D]' : 'bg-bronze tracking-beacon'} ring-2 ring-ivory`
+                                    : 'bg-ivory border-2 border-ink/20'
+                                }`}
+                              >
+                                {done && <Check className="w-2.5 h-2.5" strokeWidth={3} />}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Step Labels */}
+                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center pt-1">
+                        {LIFECYCLE_STEPS.map((st, idx) => {
+                          const done = idx <= currentIdx;
+                          const current = idx === currentIdx;
+                          return (
+                            <div
+                              key={st}
+                              className="tracking-step-in flex flex-col items-center gap-0.5"
+                              style={{ animationDelay: `${idx * 70}ms` }}
+                            >
+                              <span
+                                className={`text-[9.5px] sm:text-[10px] font-bold uppercase tracking-[0.06em] leading-tight ${
+                                  current
+                                    ? isDelivered
+                                      ? 'text-[#15803D]'
+                                      : 'text-bronze'
+                                    : done
+                                    ? 'text-ink'
+                                    : 'text-taupe/65'
+                                }`}
+                              >
+                                {st}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Activity Log */}
+                      {order.timeline && order.timeline.length > 0 && (
+                        <div className="pt-3 border-t border-border-warm/60 space-y-2">
+                          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-taupe">
+                            Shipment Activity
+                          </p>
+                          <div className="space-y-1.5">
+                            {[...order.timeline].reverse().slice(0, 4).map((ev, idx) => (
+                              <div
+                                key={`${ev.status}-${idx}`}
+                                className="tracking-step-in flex items-start justify-between gap-3 text-[12px]"
+                                style={{ animationDelay: `${idx * 65}ms` }}
+                              >
+                                <div className="flex items-start gap-2 min-w-0">
+                                  <span
+                                    className={`mt-1.5 w-1.5 h-1.5 rounded-full shrink-0 ${
+                                      idx === 0 ? 'bg-bronze' : 'bg-ink/30'
+                                    }`}
+                                  />
+                                  <p className="text-ink/85 leading-snug">
+                                    <span className="font-semibold text-ink">{ev.status}</span>
+                                    {ev.note ? ` — ${ev.note}` : ''}
+                                  </p>
+                                </div>
+                                <span className="text-[10.5px] text-taupe shrink-0 tabular-nums">
+                                  {ev.timestamp}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Items */}
                 <div className="divide-y divide-border-warm/60">

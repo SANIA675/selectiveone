@@ -67,7 +67,9 @@
         "gstin": { "type": "string", "maxLength": 40 },
         "taxRatePercent": { "type": "number" },
         "freeShippingThreshold": { "type": "number" },
-        "shippingFee": { "type": "number" }
+        "shippingFee": { "type": "number" },
+        "whatsappNumber": { "type": "string", "maxLength": 24 },
+        "instagramUrl": { "type": "string", "maxLength": 240 }
       }
     },
     "UserProfile": {
