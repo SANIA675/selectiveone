@@ -87,6 +87,34 @@ export const HomeView: React.FC = () => {
             </button>
           ))}
         </div>
+
+        {/* Sleek horizontal scrolling brand monogram strip */}
+        {activeBrands.length > 0 && (
+          <div className="mt-4 pt-3 border-t border-border-warm/60 flex items-center gap-2 overflow-x-auto no-scrollbar">
+            <span className="text-[9.5px] font-bold tracking-[0.18em] uppercase text-taupe whitespace-nowrap shrink-0 pr-1">
+              Labels
+            </span>
+            {activeBrands.map((brand) => {
+              const count = products.filter((p) => p.active && p.brandId === brand.id).length;
+              return (
+                <button
+                  key={brand.id}
+                  type="button"
+                  onClick={() => navigate('shop', { brandId: brand.id, category: 'all', sort: 'default' })}
+                  className="h-9 px-3.5 rounded-full bg-ivory/90 hover:bg-white border border-border-warm/80 hover:border-ink/60 inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
+                >
+                  <span className="font-serif text-[14px] leading-none text-ink tracking-[0.04em]">
+                    {brand.monogram}
+                  </span>
+                  <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-ink/80">
+                    {brand.name}
+                  </span>
+                  <span className="text-[9.5px] text-taupe tabular-nums">({count})</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {/* 3. Featured Collection — ESSENTIALS (exact editorial match) */}
@@ -138,63 +166,7 @@ export const HomeView: React.FC = () => {
         </div>
       </section>
 
-      {/* 4. Curated Houses (Shop by Brand) */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 border-t border-border-warm/80">
-        <div className="flex items-end justify-between mb-6">
-          <div>
-            <p className="text-[10.5px] font-semibold tracking-[0.24em] uppercase text-taupe">
-              CURATED HOUSES
-            </p>
-            <h2 className="mt-1 font-serif text-[28px] sm:text-[36px] tracking-[0.04em] text-ink">
-              Shop by Label
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={() => navigate('shop', { category: 'all', brandId: 'all' })}
-            className="text-[11px] font-semibold tracking-[0.16em] uppercase text-ink hover:text-bronze underline underline-offset-4"
-          >
-            View All
-          </button>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
-          {activeBrands.map((brand) => {
-            const count = products.filter((p) => p.active && p.brandId === brand.id).length;
-            return (
-              <button
-                key={brand.id}
-                type="button"
-                onClick={() => navigate('shop', { brandId: brand.id, category: 'all' })}
-                className="group bg-ivory hover:bg-white/75 border border-border-warm/70 rounded-xl p-4 sm:p-6 text-left transition-colors flex flex-col justify-between min-h-[126px] sm:min-h-[132px]"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <span
-                    className={`font-serif leading-none text-ink tracking-[0.04em] ${
-                      brand.monogram.length >= 4
-                        ? 'text-[20px] sm:text-[24px]'
-                        : 'text-[26px] sm:text-[32px]'
-                    }`}
-                  >
-                    {brand.monogram}
-                  </span>
-                  <span className="text-[11px] font-medium text-taupe tabular-nums">
-                    {count} {count === 1 ? 'piece' : 'pieces'}
-                  </span>
-                </div>
-                <div className="mt-5">
-                  <p className="text-[13px] font-bold tracking-[0.06em] uppercase text-ink group-hover:text-bronze transition-colors">
-                    {brand.name}
-                  </p>
-                  <p className="text-[11.5px] text-taupe mt-0.5">{brand.origin}</p>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* 5. Featured Pieces Grid */}
+      {/* 4. Featured Pieces Grid */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 border-t border-border-warm/80">
         <div className="flex items-end justify-between mb-6 sm:mb-8">
           <div>
@@ -246,17 +218,17 @@ export const HomeView: React.FC = () => {
             <div className="mt-6 flex flex-wrap items-center gap-4">
               <button
                 type="button"
-                onClick={() => navigate('story')}
+                onClick={() => navigate('shop', { category: 'all', brandId: 'all', sort: 'new-arrivals' })}
                 className="h-11 px-7 rounded-full bg-cta text-ivory text-[11.5px] font-semibold tracking-[0.18em] uppercase hover:bg-navy transition-colors"
               >
-                Read Our Story
+                Shop New Arrivals
               </button>
               <button
                 type="button"
-                onClick={() => navigate('lookbook')}
+                onClick={() => navigate('shop', { category: 'all', brandId: 'all', sort: 'best-sellers' })}
                 className="text-[11.5px] font-semibold tracking-[0.16em] uppercase text-ink hover:text-bronze underline underline-offset-4"
               >
-                View Lookbook
+                Best Sellers
               </button>
             </div>
           </div>

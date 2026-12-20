@@ -21,7 +21,9 @@
         "onRail": { "type": "boolean" },
         "railOrder": { "type": "number" },
         "featured": { "type": "boolean" },
-        "newArrival": { "type": "boolean" }
+        "newArrival": { "type": "boolean" },
+        "bestSeller": { "type": "boolean" },
+        "fabricTag": { "type": "string", "maxLength": 60 }
       },
       "required": ["id", "name", "brandId", "brandName", "category", "price", "sku", "active", "onRail", "railOrder"]
     },
@@ -49,7 +51,8 @@
         "slug": { "type": "string", "minLength": 1, "maxLength": 64 },
         "iconKey": { "type": "string", "minLength": 1, "maxLength": 32 },
         "active": { "type": "boolean" },
-        "order": { "type": "number" }
+        "order": { "type": "number" },
+        "filters": { "type": "array", "items": { "type": "string", "maxLength": 40 } }
       },
       "required": ["id", "name", "slug", "iconKey", "active", "order"]
     },
@@ -118,6 +121,7 @@
         "customerMobile": { "type": "string", "maxLength": 24 },
         "subtotal": { "type": "number" },
         "discount": { "type": "number" },
+        "couponCode": { "type": "string", "maxLength": 32 },
         "shipping": { "type": "number" },
         "taxAmount": { "type": "number" },
         "total": { "type": "number" },
@@ -154,7 +158,7 @@
         "productId": { "type": "string", "minLength": 1, "maxLength": 128 },
         "productName": { "type": "string", "minLength": 1, "maxLength": 140 },
         "sku": { "type": "string", "minLength": 1, "maxLength": 64 },
-        "size": { "type": "string", "enum": ["S", "M", "L", "XL", "XXL"] },
+        "size": { "type": "string", "enum": ["S", "M", "L", "XL", "XXL", "30", "32", "34", "36", "38"] },
         "delta": { "type": "number" },
         "newStock": { "type": "number" },
         "reason": { "type": "string", "maxLength": 180 },
@@ -195,6 +199,26 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "productId", "productName", "ownerUid", "authorName", "rating", "body", "verifiedPurchase", "createdAt", "updatedAt"]
+    },
+    "Coupon": {
+      "title": "Coupon",
+      "description": "Single-use promotional coupon code with redemption audit record.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[A-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["percent", "flat"] },
+        "value": { "type": "number" },
+        "minOrder": { "type": "number" },
+        "active": { "type": "boolean" },
+        "used": { "type": "boolean" },
+        "usedByUid": { "type": "string", "maxLength": 128 },
+        "usedByName": { "type": "string", "maxLength": 100 },
+        "usedByEmail": { "type": "string", "maxLength": 160 },
+        "usedOrderId": { "type": "string", "maxLength": 64 },
+        "usedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "type", "value", "minOrder", "active", "used", "createdAt"]
     }
   },
   "firestore": {
@@ -241,6 +265,10 @@
     "/reviews/{reviewId}": {
       "schema": { "$ref": "#/entities/ProductReview" },
       "description": "Publicly readable customer reviews; verified owners can write/edit their own review and admins can moderate."
+    },
+    "/coupons/{code}": {
+      "schema": { "$ref": "#/entities/Coupon" },
+      "description": "One-time-use coupon codes. Verified users can look up an exact code and redeem once; admin has full list and management access."
     }
   }
 }

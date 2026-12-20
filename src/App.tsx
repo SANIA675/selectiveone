@@ -10,12 +10,6 @@ import { InvoiceModal } from './components/InvoiceModal';
 import { ProductDetailView } from './components/ProductDetailView';
 import { ShopView } from './components/ShopView';
 import { SocialFloatingButtons } from './components/SocialFloatingButtons';
-import {
-  LookbookView,
-  SizeGuideModal,
-  SizeGuideView,
-  StoryView,
-} from './components/StaticViews';
 import { StoreProvider, useStore } from './context/StoreContext';
 
 const StoreShell: React.FC = () => {
@@ -26,12 +20,11 @@ const StoreShell: React.FC = () => {
       <Header />
 
       <div className="flex-1">
-        {route === 'home' && <HomeView />}
+        {(route === 'home' || route === 'lookbook' || route === 'story' || route === 'size-guide') && (
+          <HomeView />
+        )}
         {(route === 'shop' || route === 'search') && <ShopView />}
         {route === 'product' && <ProductDetailView />}
-        {route === 'lookbook' && <LookbookView />}
-        {route === 'story' && <StoryView />}
-        {route === 'size-guide' && <SizeGuideView />}
         {(route === 'account' || route === 'orders') && <AccountView />}
         {route === 'admin' && <AdminView />}
       </div>
@@ -43,7 +36,6 @@ const StoreShell: React.FC = () => {
       <CartDrawer />
       <CheckoutModal />
       <InvoiceModal />
-      <SizeGuideModal />
 
       {toastMessage && (
         <div

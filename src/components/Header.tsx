@@ -19,6 +19,7 @@ export const Header: React.FC = () => {
     addRecentSearch,
     recentSearches,
     user,
+    brands,
     categories,
     signOut,
   } = useStore();
@@ -26,6 +27,7 @@ export const Header: React.FC = () => {
   const activeCategories = [...categories]
     .filter((c) => c.active)
     .sort((a, b) => a.order - b.order);
+  const activeBrands = brands.filter((b) => b.active);
   const [localQuery, setLocalQuery] = useState(searchQuery);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -33,13 +35,6 @@ export const Header: React.FC = () => {
     addRecentSearch(localQuery);
     navigate('shop', { query: localQuery, category: 'all', brandId: 'all' });
   };
-
-  const navItems: { label: string; action: () => void; active: boolean }[] = [
-    { label: 'SHOP', action: () => navigate('shop', { category: 'all', brandId: 'all', query: '' }), active: route === 'shop' || route === 'product' },
-    { label: 'LOOKBOOK', action: () => navigate('lookbook'), active: route === 'lookbook' },
-    { label: 'STORY', action: () => navigate('story'), active: route === 'story' },
-    { label: 'SIZE GUIDE', action: () => navigate('size-guide'), active: route === 'size-guide' },
-  ];
 
   return (
     <>
@@ -115,29 +110,6 @@ export const Header: React.FC = () => {
             </button>
           </div>
         </div>
-
-        {/* Sub-navigation Row: SHOP | LOOKBOOK | STORY | SIZE GUIDE */}
-        <nav
-          aria-label="Primary navigation"
-          className="w-full bg-beige-deep/45 border-t border-border-warm/60"
-        >
-          <div className="max-w-3xl mx-auto px-3 sm:px-4 h-[36px] sm:h-[40px] flex items-center justify-around sm:justify-center sm:gap-14">
-            {navItems.map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                onClick={item.action}
-                className={`text-[10px] min-[390px]:text-[10.5px] sm:text-[12px] font-semibold tracking-[0.11em] sm:tracking-[0.16em] uppercase whitespace-nowrap shrink-0 h-full px-1 border-b-[1.5px] transition-colors ${
-                  item.active
-                    ? 'text-ink border-ink'
-                    : 'text-ink/85 border-transparent hover:text-bronze'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </nav>
       </header>
 
       {/* Slide-out Menu Drawer */}
@@ -161,29 +133,44 @@ export const Header: React.FC = () => {
                 </button>
               </div>
 
-              <div className="py-6 flex flex-col gap-1 border-b border-border-warm">
+              <div className="py-5 flex flex-col gap-0.5 border-b border-border-warm">
                 <p className="text-[11px] font-semibold tracking-[0.18em] uppercase text-taupe mb-2">
-                  Navigate
+                  Explore
                 </p>
                 {[
                   { label: 'Home — On The Rail', onClick: () => navigate('home') },
-                  { label: 'Shop All Pieces', onClick: () => navigate('shop', { category: 'all', brandId: 'all', query: '' }) },
-                  { label: 'Lookbook', onClick: () => navigate('lookbook') },
-                  { label: 'Our Story', onClick: () => navigate('story') },
-                  { label: 'Size Guide', onClick: () => navigate('size-guide') },
+                  {
+                    label: 'Shop All Pieces',
+                    onClick: () =>
+                      navigate('shop', { category: 'all', brandId: 'all', query: '', sort: 'default' }),
+                  },
+                  {
+                    label: 'New Arrivals',
+                    onClick: () =>
+                      navigate('shop', { category: 'all', brandId: 'all', query: '', sort: 'new-arrivals' }),
+                  },
+                  {
+                    label: 'Best Sellers',
+                    onClick: () =>
+                      navigate('shop', { category: 'all', brandId: 'all', query: '', sort: 'best-sellers' }),
+                  },
                 ].map((link) => (
                   <button
                     key={link.label}
                     type="button"
                     onClick={link.onClick}
-                    className="text-left py-2.5 font-serif text-[22px] text-ink hover:text-bronze transition-colors"
+                    className={`text-left py-2 font-serif text-[21px] transition-colors ${
+                      link.label === 'Home — On The Rail' && route === 'home'
+                        ? 'text-bronze'
+                        : 'text-ink hover:text-bronze'
+                    }`}
                   >
                     {link.label}
                   </button>
                 ))}
               </div>
 
-              <div className="py-6 flex flex-col gap-1 border-b border-border-warm">
+              <div className="py-5 flex flex-col gap-0.5 border-b border-border-warm">
                 <p className="text-[11px] font-semibold tracking-[0.18em] uppercase text-taupe mb-2">
                   Categories
                 </p>
@@ -191,13 +178,47 @@ export const Header: React.FC = () => {
                   <button
                     key={c.id}
                     type="button"
-                    onClick={() => navigate('shop', { category: c.slug, brandId: 'all' })}
-                    className="text-left py-2 text-[14px] font-medium text-ink/90 hover:text-bronze transition-colors"
+                    onClick={() => navigate('shop', { category: c.slug, brandId: 'all', sort: 'default' })}
+                    className="text-left py-1.5 text-[14px] font-medium text-ink/90 hover:text-bronze transition-colors"
                   >
                     {c.name.charAt(0) + c.name.slice(1).toLowerCase()}
                   </button>
                 ))}
               </div>
+
+              {activeBrands.length > 0 && (
+                <div className="py-5 border-b border-border-warm">
+                  <div className="flex items-center justify-between mb-2.5">
+                    <p className="text-[11px] font-semibold tracking-[0.18em] uppercase text-taupe">
+                      Labels
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => navigate('shop', { category: 'all', brandId: 'all', sort: 'default' })}
+                      className="text-[10px] font-semibold uppercase tracking-[0.12em] text-bronze hover:underline"
+                    >
+                      View All
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {activeBrands.map((b) => (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => navigate('shop', { brandId: b.id, category: 'all', sort: 'default' })}
+                        className="px-2.5 py-2 rounded-lg bg-beige/75 hover:bg-tile border border-border-warm/70 text-left transition-colors"
+                      >
+                        <span className="block font-serif text-[14px] leading-none text-ink">
+                          {b.monogram}
+                        </span>
+                        <span className="block text-[10.5px] font-medium text-taupe truncate mt-0.5">
+                          {b.name}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="pt-6 space-y-2">

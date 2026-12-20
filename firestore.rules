@@ -63,7 +63,9 @@ service cloud.firestore {
         && d.railOrder is number && d.railOrder >= 0 && d.railOrder <= 1000
         && (!('image' in d) || isSafeImageUrl(d.image))
         && (!('variants' in d) || (d.variants is list && d.variants.size() <= 20))
-        && (!('gallery' in d) || (d.gallery is list && d.gallery.size() <= 12));
+        && (!('gallery' in d) || (d.gallery is list && d.gallery.size() <= 12))
+        && (!('bestSeller' in d) || d.bestSeller is bool)
+        && (!('fabricTag' in d) || (d.fabricTag is string && d.fabricTag.size() <= 60));
     }
 
     function isValidCartItem(d) {
@@ -108,7 +110,23 @@ service cloud.firestore {
         && d.slug is string && d.slug.size() >= 1 && d.slug.size() <= 64
         && d.iconKey is string && d.iconKey.size() >= 1 && d.iconKey.size() <= 32
         && d.active is bool
-        && d.order is number && d.order >= 0 && d.order <= 500;
+        && d.order is number && d.order >= 0 && d.order <= 500
+        && (!('filters' in d) || (d.filters is list && d.filters.size() <= 20));
+    }
+
+    function isValidCoupon(d) {
+      return d.keys().hasAll(['code', 'type', 'value', 'minOrder', 'active', 'used', 'createdAt'])
+        && d.code is string && d.code.size() >= 3 && d.code.size() <= 32 && d.code.matches('^[A-Z0-9_\\-]+$')
+        && d.type in ['percent', 'flat']
+        && d.value is number && d.value > 0 && d.value <= 100000
+        && (d.type != 'percent' || d.value <= 95)
+        && d.minOrder is number && d.minOrder >= 0 && d.minOrder <= 500000
+        && d.active is bool
+        && d.used is bool
+        && (!('usedByUid' in d) || (d.usedByUid is string && d.usedByUid.size() <= 128))
+        && (!('usedByName' in d) || (d.usedByName is string && d.usedByName.size() <= 100))
+        && (!('usedByEmail' in d) || (d.usedByEmail is string && d.usedByEmail.size() <= 160))
+        && (!('usedOrderId' in d) || (d.usedOrderId is string && d.usedOrderId.size() <= 64));
     }
 
     function isValidUserProfile(d, uid) {
@@ -306,6 +324,37 @@ service cloud.firestore {
         && incoming().updatedAt == request.time;
       allow delete: if isVerified() && isValidId(reviewId)
         && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // One-time-use coupon codes:
+    // - Verified signed-in users can ONLY get an exact code (no listing/guessing)
+    // - Admin has full list/create/update/delete access
+    // - Verified user can transition unused active coupon to used=true ONCE, bound to their auth uid & email
+    match /coupons/{code} {
+      allow get: if isValidId(code) && (isAdmin() || isVerified());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(code) && isValidCoupon(incoming()) && incoming().code == code;
+      allow update: if isValidId(code) && (
+        (isAdmin() && isValidCoupon(incoming()) && incoming().code == existing().code) ||
+        (
+          isVerified()
+          && existing().active == true
+          && existing().used == false
+          && incoming().used == true
+          && incoming().usedByUid == request.auth.uid
+          && incoming().usedByEmail == request.auth.token.email
+          && incoming().usedByName is string && incoming().usedByName.size() >= 1 && incoming().usedByName.size() <= 100
+          && incoming().usedOrderId is string && incoming().usedOrderId.size() >= 1 && incoming().usedOrderId.size() <= 64
+          && incoming().usedAt == request.time
+          && incoming().code == existing().code
+          && incoming().type == existing().type
+          && incoming().value == existing().value
+          && incoming().minOrder == existing().minOrder
+          && incoming().active == existing().active
+          && incoming().diff(existing()).affectedKeys().hasOnly(['used', 'usedByUid', 'usedByName', 'usedByEmail', 'usedOrderId', 'usedAt'])
+        )
+      );
+      allow delete: if isAdmin() && isValidId(code);
     }
   }
 }

@@ -3,13 +3,12 @@ import {
   ArrowLeft,
   ChevronRight,
   Heart,
-  Ruler,
   ShieldCheck,
   Star,
   Truck,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { formatINR } from '../data/seed';
+import { formatINR, isBottomsCategory } from '../data/seed';
 import { SizeCode } from '../types/store';
 import { buildWhatsAppUrl } from '../utils/security';
 import { ProductCard } from './ProductCard';
@@ -24,7 +23,6 @@ export const ProductDetailView: React.FC = () => {
     setCheckoutOpen,
     isWishlisted,
     toggleWishlist,
-    setSizeGuideModalOpen,
     getProductRating,
     storeSettings,
   } = useStore();
@@ -227,16 +225,11 @@ export const ProductDetailView: React.FC = () => {
           <div>
             <div className="flex items-center justify-between mb-2.5">
               <p className="text-[11px] font-semibold tracking-[0.16em] uppercase text-ink">
-                Select Size
+                {isBottomsCategory(product.category) ||
+                product.variants.some((v) => ['30', '32', '34', '36', '38'].includes(v.size))
+                  ? 'Select Waist Size (Inches)'
+                  : 'Select Size'}
               </p>
-              <button
-                type="button"
-                onClick={() => setSizeGuideModalOpen(true)}
-                className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.12em] uppercase text-taupe hover:text-ink underline underline-offset-4"
-              >
-                <Ruler className="w-3.5 h-3.5" />
-                Size Guide
-              </button>
             </div>
 
             <div className="grid grid-cols-5 gap-2">

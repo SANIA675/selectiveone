@@ -19,6 +19,7 @@ import {
   Brand,
   CartItem,
   Category,
+  Coupon,
   InventoryMovement,
   Order,
   Product,
@@ -519,3 +520,129 @@ export async function deleteReviewDoc(reviewId: string): Promise<void> {
     handleFirestoreError(err, OperationType.DELETE, path);
   }
 }
+
+export const normalizeCouponCode = (raw: string): string =>
+  raw.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 32);
+
+const mapCouponDoc = (code: string, raw: Record<string, unknown>): Coupon => ({
+  code: String(raw.code || code).toUpperCase(),
+  type: raw.type === 'flat' ? 'flat' : 'percent',
+  value: Number(raw.value || 0),
+  minOrder: Number(raw.minOrder || 0),
+  active: raw.active !== false,
+  used: Boolean(raw.used),
+  usedByUid: raw.usedByUid ? String(raw.usedByUid) : undefined,
+  usedByName: raw.usedByName ? String(raw.usedByName) : undefined,
+  usedByEmail: raw.usedByEmail ? String(raw.usedByEmail) : undefined,
+  usedOrderId: raw.usedOrderId ? String(raw.usedOrderId) : undefined,
+  usedAt: raw.usedAt ? toIso(raw.usedAt) : undefined,
+  createdAt: toIso(raw.createdAt),
+});
+
+export async function fetchAllCouponsAdmin(): Promise<Coupon[]> {
+  const path = 'coupons';
+  try {
+    const snap = await getDocs(query(collection(db, path), limit(200)));
+    return snap.docs
+      .map((d) => mapCouponDoc(d.id, d.data() as Record<string, unknown>))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+export async function lookupCouponByCode(rawCode: string): Promise<Coupon | null> {
+  const code = normalizeCouponCode(rawCode);
+  if (code.length < 3) return null;
+  try {
+    const snap = await getDoc(doc(db, 'coupons', code));
+    if (!snap.exists()) return null;
+    return mapCouponDoc(snap.id, snap.data() as Record<string, unknown>);
+  } catch (err) {
+    console.warn('Coupon lookup error:', err);
+    return null;
+  }
+}
+
+export async function createCouponDoc(coupon: {
+  code: string;
+  type: 'percent' | 'flat';
+  value: number;
+  minOrder: number;
+}): Promise<Coupon> {
+  const code = normalizeCouponCode(coupon.code);
+  const path = `coupons/${code}`;
+  const cleanValue =
+    coupon.type === 'percent'
+      ? Math.min(95, Math.max(1, Math.round(coupon.value)))
+      : Math.min(100000, Math.max(1, Math.round(coupon.value)));
+  const cleanMin = Math.min(500000, Math.max(0, Math.round(coupon.minOrder)));
+  try {
+    await setDoc(doc(db, 'coupons', code), {
+      code,
+      type: coupon.type,
+      value: cleanValue,
+      minOrder: cleanMin,
+      active: true,
+      used: false,
+      createdAt: serverTimestamp(),
+    });
+    return {
+      code,
+      type: coupon.type,
+      value: cleanValue,
+      minOrder: cleanMin,
+      active: true,
+      used: false,
+      createdAt: new Date().toISOString(),
+    };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function updateCouponActiveDoc(code: string, active: boolean): Promise<void> {
+  const norm = normalizeCouponCode(code);
+  const path = `coupons/${norm}`;
+  try {
+    await updateDoc(doc(db, 'coupons', norm), { active });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function redeemCouponDoc(
+  rawCode: string,
+  payload: {
+    usedByUid: string;
+    usedByName: string;
+    usedByEmail: string;
+    usedOrderId: string;
+  }
+): Promise<void> {
+  const code = normalizeCouponCode(rawCode);
+  const path = `coupons/${code}`;
+  try {
+    await updateDoc(doc(db, 'coupons', code), {
+      used: true,
+      usedByUid: payload.usedByUid,
+      usedByName: payload.usedByName.slice(0, 100) || 'Customer',
+      usedByEmail: payload.usedByEmail.slice(0, 160),
+      usedOrderId: payload.usedOrderId.slice(0, 64),
+      usedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteCouponDoc(rawCode: string): Promise<void> {
+  const code = normalizeCouponCode(rawCode);
+  const path = `coupons/${code}`;
+  try {
+    await deleteDoc(doc(db, 'coupons', code));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+

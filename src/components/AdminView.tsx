@@ -18,13 +18,14 @@ import {
   SlidersHorizontal,
   Star,
   Tag,
+  Ticket,
   Trash2,
   Upload,
   Wand2,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { formatINR, SIZES } from '../data/seed';
-import { Brand, Category, CategoryIconKey, CategorySlug, OrderStatus, Product } from '../types/store';
+import { formatINR, getSizesForCategory, isBottomsCategory } from '../data/seed';
+import { Brand, Category, CategoryIconKey, CategorySlug, OrderStatus, Product, SizeCode } from '../types/store';
 import {
   buildWhatsAppUrl,
   csvSafeCell,
@@ -47,7 +48,7 @@ const ICON_PRESETS: { key: CategoryIconKey; label: string }[] = [
   { key: 'footwear', label: 'Footwear' },
 ];
 
-type AdminTab = 'overview' | 'orders' | 'inventory' | 'rail' | 'brands' | 'reviews';
+type AdminTab = 'overview' | 'orders' | 'inventory' | 'rail' | 'brands' | 'coupons' | 'reviews';
 
 const ORDER_STATUSES: OrderStatus[] = [
   'Confirmed',
@@ -70,6 +71,7 @@ export const AdminView: React.FC = () => {
     brands,
     categories,
     reviews,
+    coupons,
     movements,
     railProducts,
     railSettings,
@@ -91,6 +93,9 @@ export const AdminView: React.FC = () => {
     toggleCategoryActive,
     deleteCategory,
     reorderCategory,
+    createCoupon,
+    toggleCouponActive,
+    deleteCoupon,
     deleteReview,
     updateStoreSettings,
     setActiveInvoiceOrder,
@@ -136,10 +141,25 @@ export const AdminView: React.FC = () => {
   // Category & Brand form state
   const [newCatName, setNewCatName] = useState('');
   const [newCatIcon, setNewCatIcon] = useState<CategoryIconKey>('shirts');
+  const [newCatFilterDraft, setNewCatFilterDraft] = useState<Record<string, string>>({});
   const [newBrandName, setNewBrandName] = useState('');
   const [newBrandMonogram, setNewBrandMonogram] = useState('');
   const [newBrandOrigin, setNewBrandOrigin] = useState('Curated Authentic');
   const [newBrandDesc, setNewBrandDesc] = useState('');
+
+  // New product extended state (fabric tag, collection badges, auto size stocks)
+  const [newProdFabric, setNewProdFabric] = useState('');
+  const [newProdNewArrival, setNewProdNewArrival] = useState(true);
+  const [newProdBestSeller, setNewProdBestSeller] = useState(false);
+  const [newProdSizeStocks, setNewProdSizeStocks] = useState<Partial<Record<SizeCode, number>>>({});
+
+  // One-time coupon creator state
+  const [couponCodeDraft, setCouponCodeDraft] = useState('');
+  const [couponTypeDraft, setCouponTypeDraft] = useState<'percent' | 'flat'>('percent');
+  const [couponValueDraft, setCouponValueDraft] = useState('10');
+  const [couponMinOrderDraft, setCouponMinOrderDraft] = useState('0');
+  const [couponFeedback, setCouponFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [creatingCoupon, setCreatingCoupon] = useState(false);
 
   const totalRevenue = useMemo(
     () => orders.filter((o) => o.paymentStatus === 'Paid').reduce((s, o) => s + o.total, 0),
@@ -315,6 +335,10 @@ export const AdminView: React.FC = () => {
       isSafeImageUrl(newProdRawPhoto.dataUrl)
         ? [primaryImg, newProdRawPhoto.dataUrl]
         : [primaryImg];
+    const targetSizes = getSizesForCategory(newProdCat);
+    const sizeRangeLabel = isBottomsCategory(newProdCat) ? '30–38' : 'S–XXL';
+    const fabricLabel = newProdFabric.trim() || '100% Cotton';
+    const skuStamp = Date.now().toString().slice(-4);
     const prod: Product = {
       id,
       name: newProdName.trim(),
@@ -333,30 +357,84 @@ export const AdminView: React.FC = () => {
       image: primaryImg,
       gallery: galleryImgs,
       description: 'Added via SELECTIVE ONE Admin Catalogue.',
-      specLine: `${newProdCat.toUpperCase()} · CURATED · S–XXL`,
+      specLine: `${fabricLabel.toUpperCase()} · ${newProdCat.toUpperCase()} · ${sizeRangeLabel}`,
       fit: 'Regular Fit',
-      fabric: '100% Cotton',
+      fabric: fabricLabel,
+      ...(newProdFabric.trim() ? { fabricTag: newProdFabric.trim() } : {}),
       care: 'Cold wash inside out.',
-      sku: `SO-${Date.now().toString().slice(-4)}`,
-      featured: true,
-      newArrival: true,
+      sku: `SO-${skuStamp}`,
+      featured: newProdBestSeller || true,
+      newArrival: newProdNewArrival,
+      bestSeller: newProdBestSeller,
       active: true,
       onRail: forceOnRail ?? newProdOnRail,
       railOrder: railProducts.length,
-      variants: SIZES.map((sz) => ({
+      variants: targetSizes.map((sz) => ({
         size: sz,
         color,
-        stock: 5,
-        sku: `SO-${Date.now().toString().slice(-4)}-${sz}`,
+        stock:
+          newProdSizeStocks[sz] !== undefined
+            ? Math.max(0, Math.min(999, Number(newProdSizeStocks[sz]) || 0))
+            : 5,
+        sku: `SO-${skuStamp}-${sz}`,
       })),
     };
     upsertProduct(prod);
     setNewProdName('');
     setNewProdColor('');
+    setNewProdFabric('');
+    setNewProdNewArrival(true);
+    setNewProdBestSeller(false);
+    setNewProdSizeStocks({});
     setNewProdRawPhoto(null);
     setNewProdImage('');
     setConvertError('');
     setPhotoStatusMsg('');
+  };
+
+  const handleCreateCoupon = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreatingCoupon(true);
+    setCouponFeedback(null);
+    try {
+      const res = await createCoupon({
+        code: couponCodeDraft,
+        type: couponTypeDraft,
+        value: Number(couponValueDraft) || 0,
+        minOrder: Number(couponMinOrderDraft) || 0,
+      });
+      if (!res.ok) {
+        setCouponFeedback({ kind: 'err', text: res.error || 'Could not create coupon.' });
+        return;
+      }
+      setCouponFeedback({
+        kind: 'ok',
+        text: `One-time coupon ${couponCodeDraft.trim().toUpperCase()} created and live!`,
+      });
+      setCouponCodeDraft('');
+      setCouponValueDraft(couponTypeDraft === 'percent' ? '10' : '500');
+      setCouponMinOrderDraft('0');
+    } finally {
+      setCreatingCoupon(false);
+    }
+  };
+
+  const handleAddCategoryFilter = (cat: Category) => {
+    const raw = (newCatFilterDraft[cat.id] || '').trim();
+    if (!raw) return;
+    const current = cat.filters ?? [];
+    if (current.some((f) => f.toLowerCase() === raw.toLowerCase())) {
+      setNewCatFilterDraft((prev) => ({ ...prev, [cat.id]: '' }));
+      return;
+    }
+    if (current.length >= 20) return;
+    upsertCategory({ ...cat, filters: [...current, raw] });
+    setNewCatFilterDraft((prev) => ({ ...prev, [cat.id]: '' }));
+  };
+
+  const handleRemoveCategoryFilter = (cat: Category, filterLabel: string) => {
+    const next = (cat.filters ?? []).filter((f) => f !== filterLabel);
+    upsertCategory({ ...cat, filters: next });
   };
 
   const slugify = (text: string) =>
@@ -412,6 +490,10 @@ export const AdminView: React.FC = () => {
   };
 
   const sortedCategories = [...categories].sort((a, b) => a.order - b.order);
+  const selectedNewCategoryObj = sortedCategories.find((c) => c.slug === newProdCat);
+  const selectedNewCatFilters = selectedNewCategoryObj?.filters ?? [];
+  const activeNewProdSizes = getSizesForCategory(newProdCat);
+  const isNewProdBottoms = isBottomsCategory(newProdCat);
 
   // Strict admin-only gate — never expose dashboard data or controls to guests or regular customers
   if (!user.isSignedIn || !user.isAdmin) {
@@ -535,6 +617,7 @@ export const AdminView: React.FC = () => {
           { id: 'inventory' as AdminTab, label: 'Inventory & Products', icon: Layers },
           { id: 'rail' as AdminTab, label: '3D Rail Showcase', icon: SlidersHorizontal },
           { id: 'brands' as AdminTab, label: 'Categories & Brands', icon: Tag },
+          { id: 'coupons' as AdminTab, label: `Coupons (${coupons.length})`, icon: Ticket },
           { id: 'reviews' as AdminTab, label: `Reviews (${reviews.length})`, icon: MessageSquare },
         ].map((item) => {
           const Icon = item.icon;
@@ -847,6 +930,79 @@ export const AdminView: React.FC = () => {
               </label>
             </div>
 
+            {/* Fabric Tag, Collection Flags & Auto Size Stock (30–38 for Bottoms, S–XXL otherwise) */}
+            <div className="pt-3 border-t border-border-warm/60 grid md:grid-cols-12 gap-3.5 items-end">
+              <label className="md:col-span-3 block">
+                <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-taupe">
+                  Fabric / Style Filter
+                </span>
+                <input
+                  list="new-prod-fabric-options"
+                  placeholder={selectedNewCatFilters[0] ? `e.g. ${selectedNewCatFilters[0]}` : 'e.g. Cotton, Silk, Lycra'}
+                  value={newProdFabric}
+                  onChange={(e) => setNewProdFabric(e.target.value)}
+                  className="mt-1 w-full h-10 px-3 rounded-xl bg-white border border-border-warm text-[13px]"
+                />
+                <datalist id="new-prod-fabric-options">
+                  {selectedNewCatFilters.map((f) => (
+                    <option key={f} value={f} />
+                  ))}
+                </datalist>
+              </label>
+
+              <div className="md:col-span-4 flex flex-wrap items-center gap-3 h-10">
+                <label className="inline-flex items-center gap-2 text-[12px] font-semibold text-ink cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={newProdNewArrival}
+                    onChange={(e) => setNewProdNewArrival(e.target.checked)}
+                    className="w-4 h-4 accent-ink"
+                  />
+                  New Arrival
+                </label>
+                <label className="inline-flex items-center gap-2 text-[12px] font-semibold text-ink cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={newProdBestSeller}
+                    onChange={(e) => setNewProdBestSeller(e.target.checked)}
+                    className="w-4 h-4 accent-bronze"
+                  />
+                  Best Seller
+                </label>
+              </div>
+
+              <div className="md:col-span-5">
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-taupe mb-1">
+                  {isNewProdBottoms
+                    ? 'Waist Sizes Auto-Set (30–38) · Initial Stock'
+                    : 'Sizes (S–XXL) · Initial Stock'}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {activeNewProdSizes.map((sz) => (
+                    <label
+                      key={sz}
+                      className="inline-flex items-center gap-1 px-2 h-9 rounded-lg bg-white border border-border-warm text-[11px] font-bold text-ink"
+                    >
+                      <span>{sz}</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={999}
+                        value={newProdSizeStocks[sz] ?? 5}
+                        onChange={(e) =>
+                          setNewProdSizeStocks((prev) => ({
+                            ...prev,
+                            [sz]: Math.max(0, Number(e.target.value) || 0),
+                          }))
+                        }
+                        className="w-10 text-center text-[11.5px] font-semibold tabular-nums focus:outline-none"
+                      />
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </div>
+
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2 border-t border-border-warm/60">
               <div className="flex items-center gap-3.5 min-w-0">
                 <div className="relative w-16 h-20 rounded-xl showroom-wall border border-border-warm/70 flex items-start justify-center overflow-hidden shrink-0">
@@ -1035,6 +1191,56 @@ export const AdminView: React.FC = () => {
                         <Tag className="w-2.5 h-2.5" />
                         {editingPriceId === prod.id ? 'Close' : 'Edit Price'}
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => upsertProduct({ ...prod, newArrival: !prod.newArrival })}
+                        className={`px-2 py-0.5 rounded-full border text-[9.5px] font-bold uppercase tracking-[0.08em] transition-colors ${
+                          prod.newArrival
+                            ? 'bg-navy border-navy text-ivory'
+                            : 'bg-transparent border-border-warm text-taupe hover:border-ink'
+                        }`}
+                      >
+                        {prod.newArrival ? '✓ New Arrival' : '+ New Arrival'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          upsertProduct({
+                            ...prod,
+                            bestSeller: !(prod.bestSeller ?? prod.featured),
+                          })
+                        }
+                        className={`px-2 py-0.5 rounded-full border text-[9.5px] font-bold uppercase tracking-[0.08em] transition-colors ${
+                          prod.bestSeller ?? prod.featured
+                            ? 'bg-bronze border-bronze text-ivory'
+                            : 'bg-transparent border-border-warm text-taupe hover:border-ink'
+                        }`}
+                      >
+                        {prod.bestSeller ?? prod.featured ? '✓ Best Seller' : '+ Best Seller'}
+                      </button>
+                      <select
+                        aria-label={`Fabric tag for ${prod.name}`}
+                        value={prod.fabricTag || ''}
+                        onChange={(e) =>
+                          upsertProduct({ ...prod, fabricTag: e.target.value || undefined })
+                        }
+                        className="h-6 px-1.5 rounded-full bg-white border border-border-warm text-[10px] font-semibold text-ink"
+                      >
+                        <option value="">Fabric: Auto</option>
+                        {(
+                          sortedCategories.find((c) => c.slug === prod.category)?.filters ?? [
+                            'Cotton',
+                            'Oxford',
+                            'Linen',
+                            'Silk',
+                            'Lycra',
+                          ]
+                        ).map((f) => (
+                          <option key={f} value={f}>
+                            {f}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                     {editingPriceId === prod.id && (
                       <div className="mt-2.5 p-3 rounded-xl bg-beige/75 border border-border-warm flex flex-wrap items-end gap-2.5">
@@ -1647,52 +1853,115 @@ export const AdminView: React.FC = () => {
 
               <div className="divide-y divide-border-warm/60">
                 {sortedCategories.map((c, idx) => (
-                  <div key={c.id} className="flex items-center justify-between gap-2 py-2.5">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-lg bg-tile flex items-center justify-center shrink-0">
-                        <CategoryGarmentIcon slug={c.iconKey} className="w-5 h-5 text-ink" />
+                  <div key={c.id} className="py-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded-lg bg-tile flex items-center justify-center shrink-0">
+                          <CategoryGarmentIcon slug={c.iconKey} className="w-5 h-5 text-ink" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-[13px] font-semibold text-ink truncate">
+                            {c.name}
+                            {isBottomsCategory(c.slug) && (
+                              <span className="ml-2 text-[9.5px] font-bold uppercase tracking-[0.08em] text-bronze">
+                                Waist 30–38
+                              </span>
+                            )}
+                          </p>
+                          <p className="text-[11px] text-taupe truncate">/{c.slug}</p>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <p className="text-[13px] font-semibold text-ink truncate">{c.name}</p>
-                        <p className="text-[11px] text-taupe truncate">/{c.slug}</p>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => reorderCategory(c.id, 'up')}
+                          aria-label={`Move ${c.name} up`}
+                          className="w-7 h-7 rounded-lg border border-border-warm flex items-center justify-center disabled:opacity-35"
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === sortedCategories.length - 1}
+                          onClick={() => reorderCategory(c.id, 'down')}
+                          aria-label={`Move ${c.name} down`}
+                          className="w-7 h-7 rounded-lg border border-border-warm flex items-center justify-center disabled:opacity-35"
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleCategoryActive(c.id)}
+                          className={`h-7 px-2.5 rounded-full text-[10.5px] font-semibold uppercase ${
+                            c.active ? 'bg-cta text-ivory' : 'bg-tile text-taupe'
+                          }`}
+                        >
+                          {c.active ? 'Visible' : 'Hidden'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteCategory(c.id)}
+                          aria-label={`Delete ${c.name}`}
+                          className="w-7 h-7 rounded-lg border border-border-warm flex items-center justify-center text-taupe hover:text-[#991B1B] hover:border-[#DC2626]/40"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        disabled={idx === 0}
-                        onClick={() => reorderCategory(c.id, 'up')}
-                        aria-label={`Move ${c.name} up`}
-                        className="w-7 h-7 rounded-lg border border-border-warm flex items-center justify-center disabled:opacity-35"
-                      >
-                        <ArrowUp className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={idx === sortedCategories.length - 1}
-                        onClick={() => reorderCategory(c.id, 'down')}
-                        aria-label={`Move ${c.name} down`}
-                        className="w-7 h-7 rounded-lg border border-border-warm flex items-center justify-center disabled:opacity-35"
-                      >
-                        <ArrowDown className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => toggleCategoryActive(c.id)}
-                        className={`h-7 px-2.5 rounded-full text-[10.5px] font-semibold uppercase ${
-                          c.active ? 'bg-cta text-ivory' : 'bg-tile text-taupe'
-                        }`}
-                      >
-                        {c.active ? 'Visible' : 'Hidden'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => deleteCategory(c.id)}
-                        aria-label={`Delete ${c.name}`}
-                        className="w-7 h-7 rounded-lg border border-border-warm flex items-center justify-center text-taupe hover:text-[#991B1B] hover:border-[#DC2626]/40"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+
+                    {/* Per-Category Fabric / Style Filters Manager */}
+                    <div className="pl-12 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[9.5px] font-semibold uppercase tracking-[0.1em] text-taupe mr-0.5">
+                          Filters:
+                        </span>
+                        {(c.filters ?? []).map((f) => (
+                          <span
+                            key={f}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-beige border border-border-warm text-[10.5px] font-medium text-ink"
+                          >
+                            {f}
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveCategoryFilter(c, f)}
+                              aria-label={`Remove filter ${f}`}
+                              className="text-taupe hover:text-[#991B1B] leading-none font-bold"
+                            >
+                              ×
+                            </button>
+                          </span>
+                        ))}
+                        {(c.filters ?? []).length === 0 && (
+                          <span className="text-[10.5px] text-taupe italic">None set</span>
+                        )}
+                      </div>
+                      <div className="flex gap-1.5 max-w-xs">
+                        <input
+                          placeholder="Add filter (e.g. Silk, Lycra)"
+                          value={newCatFilterDraft[c.id] || ''}
+                          onChange={(e) =>
+                            setNewCatFilterDraft((prev) => ({
+                              ...prev,
+                              [c.id]: e.target.value,
+                            }))
+                          }
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleAddCategoryFilter(c);
+                            }
+                          }}
+                          className="flex-1 h-7 px-2.5 rounded-lg bg-white border border-border-warm text-[11.5px]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleAddCategoryFilter(c)}
+                          className="h-7 px-2.5 rounded-lg bg-navy text-ivory text-[10px] font-semibold uppercase tracking-[0.08em]"
+                        >
+                          Add
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -1899,6 +2168,221 @@ export const AdminView: React.FC = () => {
                 />
               </label>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ONE-TIME-USE COUPONS MANAGER */}
+      {tab === 'coupons' && (
+        <div className="space-y-6">
+          <form
+            onSubmit={(e) => void handleCreateCoupon(e)}
+            className="bg-ivory border border-border-warm rounded-2xl p-6 space-y-4"
+          >
+            <div>
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-bronze">
+                Strictly One-Time Use Per Code
+              </p>
+              <h2 className="mt-0.5 font-serif text-[26px] text-ink leading-tight">
+                Create Single-Use Coupon
+              </h2>
+              <p className="text-[12.5px] text-taupe mt-0.5">
+                Each coupon code can only be redeemed once across the entire store. Once used at checkout, the customer’s name, email, order ID, and time are permanently logged below.
+              </p>
+            </div>
+
+            <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+              <label className="lg:col-span-2 block">
+                <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-taupe">
+                  Coupon Code *
+                </span>
+                <input
+                  required
+                  minLength={3}
+                  maxLength={32}
+                  placeholder="e.g. VIPFIRST500"
+                  value={couponCodeDraft}
+                  onChange={(e) =>
+                    setCouponCodeDraft(
+                      e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '')
+                    )
+                  }
+                  className="mt-1 w-full h-10 px-3 rounded-xl bg-white border border-border-warm text-[13.5px] font-bold uppercase tracking-[0.06em]"
+                />
+              </label>
+
+              <label className="block">
+                <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-taupe">
+                  Discount Type
+                </span>
+                <select
+                  value={couponTypeDraft}
+                  onChange={(e) => setCouponTypeDraft(e.target.value as 'percent' | 'flat')}
+                  className="mt-1 w-full h-10 px-2.5 rounded-xl bg-white border border-border-warm text-[13px]"
+                >
+                  <option value="percent">% Percentage Off</option>
+                  <option value="flat">₹ Flat Amount Off</option>
+                </select>
+              </label>
+
+              <label className="block">
+                <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-taupe">
+                  {couponTypeDraft === 'percent' ? 'Percent (1–95%)' : 'Amount (₹)'}
+                </span>
+                <input
+                  required
+                  type="number"
+                  min={1}
+                  max={couponTypeDraft === 'percent' ? 95 : 100000}
+                  value={couponValueDraft}
+                  onChange={(e) => setCouponValueDraft(e.target.value)}
+                  className="mt-1 w-full h-10 px-3 rounded-xl bg-white border border-border-warm text-[13.5px] tabular-nums"
+                />
+              </label>
+
+              <label className="block">
+                <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-taupe">
+                  Min Order (₹)
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  max={500000}
+                  value={couponMinOrderDraft}
+                  onChange={(e) => setCouponMinOrderDraft(e.target.value)}
+                  className="mt-1 w-full h-10 px-3 rounded-xl bg-white border border-border-warm text-[13.5px] tabular-nums"
+                />
+              </label>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <button
+                type="submit"
+                disabled={creatingCoupon}
+                className="h-10 px-6 rounded-xl bg-cta text-ivory text-[11px] font-semibold uppercase tracking-[0.14em] hover:bg-navy disabled:opacity-50"
+              >
+                {creatingCoupon ? 'Saving…' : 'Create One-Time Coupon'}
+              </button>
+              {couponFeedback && (
+                <p
+                  className={`text-[12.5px] font-medium ${
+                    couponFeedback.kind === 'ok' ? 'text-[#128C4A]' : 'text-[#991B1B]'
+                  }`}
+                >
+                  {couponFeedback.text}
+                </p>
+              )}
+            </div>
+          </form>
+
+          <div className="bg-ivory border border-border-warm rounded-2xl p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-border-warm/60">
+              <div>
+                <h3 className="font-serif text-[24px] text-ink">All Coupons &amp; Redemption Log</h3>
+                <p className="text-[12px] text-taupe">
+                  {coupons.filter((c) => !c.used && c.active).length} available ·{' '}
+                  {coupons.filter((c) => c.used).length} redeemed
+                </p>
+              </div>
+              <span className="text-[12px] font-semibold text-ink tabular-nums">
+                {coupons.length} total
+              </span>
+            </div>
+
+            {coupons.length === 0 ? (
+              <div className="py-12 text-center space-y-2">
+                <Ticket className="w-9 h-9 text-taupe/60 mx-auto" strokeWidth={1.3} />
+                <p className="font-serif text-[22px] text-ink">No coupon codes yet</p>
+                <p className="text-[13px] text-taupe">
+                  Create a single-use code above and share it with a customer on WhatsApp or Instagram.
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-border-warm/60">
+                {coupons.map((c) => (
+                  <div
+                    key={c.code}
+                    className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-3"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-[15px] font-extrabold tracking-[0.06em] text-ink bg-beige px-2.5 py-0.5 rounded-lg border border-border-warm">
+                          {c.code}
+                        </span>
+                        <span className="text-[12.5px] font-bold text-ink tabular-nums">
+                          {c.type === 'percent' ? `${c.value}% OFF` : `${formatINR(c.value)} OFF`}
+                        </span>
+                        {c.minOrder > 0 && (
+                          <span className="text-[11px] text-taupe tabular-nums">
+                            · Min {formatINR(c.minOrder)}
+                          </span>
+                        )}
+                        {c.used ? (
+                          <span className="px-2 py-0.5 rounded-full bg-[#FEE2E2] text-[#991B1B] text-[10px] font-bold uppercase tracking-[0.08em]">
+                            Used (1/1)
+                          </span>
+                        ) : c.active ? (
+                          <span className="px-2 py-0.5 rounded-full bg-[#ECFDF5] text-[#128C4A] text-[10px] font-bold uppercase tracking-[0.08em]">
+                            Available
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full bg-tile text-taupe text-[10px] font-bold uppercase tracking-[0.08em]">
+                            Disabled
+                          </span>
+                        )}
+                      </div>
+
+                      {c.used ? (
+                        <p className="text-[12.5px] text-ink/85">
+                          Redeemed by <strong>{c.usedByName || 'Customer'}</strong> (
+                          <span className="text-navy font-medium">{c.usedByEmail || 'No email'}</span>)
+                          {c.usedOrderId ? ` · Order ${c.usedOrderId}` : ''}
+                          {c.usedAt
+                            ? ` · ${new Date(c.usedAt).toLocaleString('en-IN', {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}`
+                            : ''}
+                        </p>
+                      ) : (
+                        <p className="text-[11.5px] text-taupe">
+                          Single-use · Not yet redeemed · Created{' '}
+                          {new Date(c.createdAt).toLocaleDateString('en-IN')}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {!c.used && (
+                        <button
+                          type="button"
+                          onClick={() => void toggleCouponActive(c.code)}
+                          className={`h-8 px-3 rounded-lg text-[10.5px] font-semibold uppercase tracking-[0.08em] ${
+                            c.active
+                              ? 'bg-tile text-ink hover:bg-border-warm'
+                              : 'bg-cta text-ivory'
+                          }`}
+                        >
+                          {c.active ? 'Disable' : 'Enable'}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void deleteCoupon(c.code)}
+                        aria-label={`Delete coupon ${c.code}`}
+                        className="h-8 px-2.5 rounded-lg border border-[#DC2626]/30 text-[#991B1B] hover:bg-[#FEE2E2]/60 inline-flex items-center gap-1 text-[10.5px] font-semibold uppercase"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

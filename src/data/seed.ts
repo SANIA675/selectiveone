@@ -12,15 +12,84 @@ import {
 } from '../types/store';
 
 export const SIZES: SizeCode[] = ['S', 'M', 'L', 'XL', 'XXL'];
+export const WAIST_SIZES: SizeCode[] = ['30', '32', '34', '36', '38'];
+
+export const isBottomsCategory = (slugOrName: string): boolean =>
+  /bottom|pant|jean|trouser|denim|chino|cargo|jogger/i.test(slugOrName || '');
+
+export const getSizesForCategory = (slugOrName: string): SizeCode[] =>
+  isBottomsCategory(slugOrName) ? WAIST_SIZES : SIZES;
 
 export const SEED_CATEGORIES: Category[] = [
-  { id: 'cat-shirts', name: 'SHIRTS', slug: 'shirts', iconKey: 'shirts', active: true, order: 0 },
-  { id: 'cat-polos', name: 'POLOS', slug: 'polos', iconKey: 'polos', active: true, order: 1 },
-  { id: 'cat-t-shirts', name: 'T-SHIRTS', slug: 't-shirts', iconKey: 't-shirts', active: true, order: 2 },
-  { id: 'cat-hoodies', name: 'HOODIES', slug: 'hoodies', iconKey: 'hoodies', active: true, order: 3 },
-  { id: 'cat-bottoms', name: 'BOTTOMS', slug: 'bottoms', iconKey: 'bottoms', active: true, order: 4 },
-  { id: 'cat-accessories', name: 'ACCESSORIES', slug: 'accessories', iconKey: 'accessories', active: true, order: 5 },
+  {
+    id: 'cat-shirts',
+    name: 'SHIRTS',
+    slug: 'shirts',
+    iconKey: 'shirts',
+    active: true,
+    order: 0,
+    filters: ['Cotton', 'Oxford', 'Linen', 'Silk', 'Lycra', 'Poplin'],
+  },
+  {
+    id: 'cat-polos',
+    name: 'POLOS',
+    slug: 'polos',
+    iconKey: 'polos',
+    active: true,
+    order: 1,
+    filters: ['Cotton Piqué', 'Lycra', 'Mercerized', 'Jacquard'],
+  },
+  {
+    id: 'cat-t-shirts',
+    name: 'T-SHIRTS',
+    slug: 't-shirts',
+    iconKey: 't-shirts',
+    active: true,
+    order: 2,
+    filters: ['Cotton', 'Heavyweight', 'Lycra', 'Jersey'],
+  },
+  {
+    id: 'cat-hoodies',
+    name: 'HOODIES',
+    slug: 'hoodies',
+    iconKey: 'hoodies',
+    active: true,
+    order: 3,
+    filters: ['Cotton Terry', 'Fleece', 'Heavyweight'],
+  },
+  {
+    id: 'cat-bottoms',
+    name: 'BOTTOMS',
+    slug: 'bottoms',
+    iconKey: 'bottoms',
+    active: true,
+    order: 4,
+    filters: ['Denim', 'Cotton Twill', 'Linen', 'Cargo', 'Lycra'],
+  },
+  {
+    id: 'cat-accessories',
+    name: 'ACCESSORIES',
+    slug: 'accessories',
+    iconKey: 'accessories',
+    active: true,
+    order: 5,
+    filters: ['Twill', 'Cotton', 'Leather'],
+  },
 ];
+
+export const matchesFabricFilter = (product: Product, filterLabel: string): boolean => {
+  const needle = filterLabel.trim().toLowerCase();
+  if (!needle) return true;
+  if (product.fabricTag && product.fabricTag.trim().toLowerCase() === needle) return true;
+  const hay = `${product.fabricTag || ''} ${product.fabric} ${product.specLine} ${product.name}`.toLowerCase();
+  if (needle === 'lycra') {
+    return hay.includes('lycra') || hay.includes('elastane') || hay.includes('stretch') || hay.includes('spandex');
+  }
+  if (needle === 'cotton piqué' || needle === 'pique') {
+    return hay.includes('piqué') || hay.includes('pique');
+  }
+  return hay.includes(needle);
+};
 
 export const SEED_BRANDS: Brand[] = [
   {
@@ -136,9 +205,10 @@ export const SEED_BRANDS: Brand[] = [
 const mkVariants = (
   skuPrefix: string,
   color: string,
-  stocks: [number, number, number, number, number]
+  stocks: [number, number, number, number, number],
+  sizes: SizeCode[] = SIZES
 ) =>
-  SIZES.map((size, idx) => ({
+  sizes.map((size, idx) => ({
     size,
     color,
     stock: stocks[idx],
@@ -599,17 +669,19 @@ export const SEED_PRODUCTS: Product[] = [
     gallery: ['/assets/editorial/essentials-black.jpg'],
     description:
       'Structured twill tailored bottoms with relaxed thigh taper, clean crease line, and subtle waist adjusters built to pair with crisp Oxfords and polos.',
-    specLine: 'COTTON TWILL · TAPERED',
+    specLine: 'COTTON TWILL · TAPERED · 30–38',
     fit: 'Relaxed Tapered',
     fabric: '98% Cotton Twill, 2% Elastane',
+    fabricTag: 'Cotton Twill',
     care: 'Machine wash cold. Warm iron.',
     sku: 'SO-BTM-OBS',
     featured: false,
     newArrival: false,
+    bestSeller: true,
     active: true,
     onRail: false,
     railOrder: 15,
-    variants: mkVariants('SO-BTM-OBS', 'Obsidian', [4, 7, 5, 4, 2]),
+    variants: mkVariants('SO-BTM-OBS', 'Obsidian', [4, 7, 5, 4, 2], WAIST_SIZES),
   },
   {
     id: 'p-so-cap-navy',

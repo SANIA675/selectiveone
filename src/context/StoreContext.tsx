@@ -19,14 +19,17 @@ import {
 } from '../data/seed';
 import { ADMIN_EMAIL, auth, googleProvider, testConnection } from '../firebase';
 import {
+  createCouponDoc,
   createOrderDoc,
   createReturnRequestDoc,
   deleteBrandDoc,
   deleteCartItem,
   deleteCategoryDoc,
+  deleteCouponDoc,
   deleteProductDoc,
   deleteReviewDoc,
   deleteUserAddress,
+  fetchAllCouponsAdmin,
   fetchAllOrdersAdmin,
   fetchAllReviews,
   fetchInventoryMovementsAdmin,
@@ -36,7 +39,10 @@ import {
   fetchUserCart,
   fetchUserProfile,
   fetchUserWishlist,
+  lookupCouponByCode,
+  normalizeCouponCode,
   recordInventoryMovementDoc,
+  redeemCouponDoc,
   saveBrandDoc,
   saveCartItem,
   saveCategoryDoc,
@@ -47,6 +53,7 @@ import {
   saveUserProfile,
   seedCatalogToFirestore,
   setWishlistItem,
+  updateCouponActiveDoc,
   updateOrderDoc,
 } from '../services/firestoreSync';
 import {
@@ -55,6 +62,7 @@ import {
   CartItem,
   Category,
   CategorySlug,
+  Coupon,
   InventoryMovement,
   Order,
   OrderStatus,
@@ -63,6 +71,7 @@ import {
   RailSettings,
   ReturnRequest,
   RouteView,
+  ShopSortOption,
   SizeCode,
   StoreNotification,
   StoreSettings,
@@ -95,9 +104,11 @@ interface StoreContextValue extends PersistedState {
   dbConnected: boolean;
   dbHasCatalog: boolean;
   reviews: ProductReview[];
+  coupons: Coupon[];
   selectedProductId: string | null;
   activeCategory: CategorySlug | 'all';
   activeBrandId: string | 'all';
+  shopSort: ShopSortOption;
   searchQuery: string;
   cartOpen: boolean;
   menuOpen: boolean;
@@ -122,6 +133,7 @@ interface StoreContextValue extends PersistedState {
       category?: CategorySlug | 'all';
       brandId?: string | 'all';
       query?: string;
+      sort?: ShopSortOption;
     }
   ) => void;
   setCartOpen: (open: boolean) => void;
@@ -133,6 +145,7 @@ interface StoreContextValue extends PersistedState {
   setActiveInvoiceOrder: (order: Order | null) => void;
   setActiveCategory: (cat: CategorySlug | 'all') => void;
   setActiveBrandId: (brandId: string | 'all') => void;
+  setShopSort: (sort: ShopSortOption) => void;
   setSearchQuery: (q: string) => void;
   addRecentSearch: (q: string) => void;
   showToast: (msg: string) => void;
@@ -158,7 +171,18 @@ interface StoreContextValue extends PersistedState {
     address: Address;
     paymentMethod: Order['paymentMethod'];
     discountAmount?: number;
+    couponCode?: string;
   }) => { ok: boolean; order?: Order; error?: string };
+
+  validateCoupon: (
+    rawCode: string,
+    subtotal: number
+  ) => Promise<{ ok: boolean; coupon?: Coupon; discount?: number; error?: string }>;
+  redeemCoupon: (
+    code: string,
+    orderId: string,
+    customerName: string
+  ) => Promise<{ ok: boolean; error?: string }>;
 
   requestReturn: (orderId: string, productName: string, reason: string) => void;
   markNotificationsRead: (audience?: 'customer' | 'admin') => void;
@@ -195,6 +219,14 @@ interface StoreContextValue extends PersistedState {
   toggleCategoryActive: (categoryId: string) => void;
   deleteCategory: (categoryId: string) => void;
   reorderCategory: (categoryId: string, direction: 'up' | 'down') => void;
+  createCoupon: (input: {
+    code: string;
+    type: 'percent' | 'flat';
+    value: number;
+    minOrder: number;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  toggleCouponActive: (code: string) => Promise<void>;
+  deleteCoupon: (code: string) => Promise<void>;
   updateStoreSettings: (patch: Partial<StoreSettings>) => void;
   resetDemoStore: () => void;
 }
@@ -238,7 +270,13 @@ const getInitialState = (): PersistedState => {
           brands: parsed.brands,
           categories:
             parsed.categories && parsed.categories.length > 0
-              ? parsed.categories
+              ? parsed.categories.map((cat) => {
+                  const seedMatch = SEED_CATEGORIES.find((sc) => sc.slug === cat.slug || sc.id === cat.id);
+                  return {
+                    ...cat,
+                    filters: Array.isArray(cat.filters) ? cat.filters : seedMatch?.filters ?? [],
+                  };
+                })
               : SEED_CATEGORIES,
           products: parsed.products,
           cart: parsed.cart ?? initialCart,
@@ -286,12 +324,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [dbConnected, setDbConnected] = useState(false);
   const [dbHasCatalog, setDbHasCatalog] = useState(false);
   const [reviews, setReviews] = useState<ProductReview[]>([]);
+  const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [route, setRoute] = useState<RouteView>(() =>
     window.location.hash === '#/admin' ? 'admin' : 'home'
   );
   const [selectedProductId, setSelectedProductId] = useState<string | null>(SEED_PRODUCTS[0].id);
   const [activeCategory, setActiveCategory] = useState<CategorySlug | 'all'>('all');
   const [activeBrandId, setActiveBrandId] = useState<string | 'all'>('all');
+  const [shopSort, setShopSort] = useState<ShopSortOption>('default');
   const [searchQuery, setSearchQuery] = useState('');
   const [cartOpen, setCartOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -359,9 +399,18 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                   : prev.brands,
               categories:
                 catalog.categories.length > 0
-                  ? hasFullCategoriesInDb
-                    ? catalog.categories
-                    : mergeById(catalog.categories, SEED_CATEGORIES)
+                  ? (hasFullCategoriesInDb
+                      ? catalog.categories
+                      : mergeById(catalog.categories, SEED_CATEGORIES)
+                    ).map((cat) => {
+                      const seedMatch = SEED_CATEGORIES.find(
+                        (sc) => sc.slug === cat.slug || sc.id === cat.id
+                      );
+                      return {
+                        ...cat,
+                        filters: Array.isArray(cat.filters) ? cat.filters : seedMatch?.filters ?? [],
+                      };
+                    })
                   : prev.categories,
               railSettings: catalog.railSettings ?? prev.railSettings,
               storeSettings: catalog.storeSettings
@@ -402,6 +451,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       setAuthReady(true);
       if (!fbUser) {
+        setCoupons([]);
         setState((prev) => ({
           ...prev,
           user: SEED_USER,
@@ -435,17 +485,25 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           });
         }
 
-        const [remoteAddresses, remoteWishlist, remoteCart, remoteOrders, remoteMovements] =
-          await Promise.all([
-            fetchUserAddresses(fbUser.uid).catch(() => []),
-            fetchUserWishlist(fbUser.uid).catch(() => []),
-            fetchUserCart(fbUser.uid).catch(() => []),
-            isAdmin
-              ? fetchAllOrdersAdmin().catch(() => [])
-              : fetchOrdersForCustomer(fbUser.uid).catch(() => []),
-            isAdmin ? fetchInventoryMovementsAdmin().catch(() => []) : Promise.resolve([]),
-          ]);
+        const [
+          remoteAddresses,
+          remoteWishlist,
+          remoteCart,
+          remoteOrders,
+          remoteMovements,
+          remoteCoupons,
+        ] = await Promise.all([
+          fetchUserAddresses(fbUser.uid).catch(() => []),
+          fetchUserWishlist(fbUser.uid).catch(() => []),
+          fetchUserCart(fbUser.uid).catch(() => []),
+          isAdmin
+            ? fetchAllOrdersAdmin().catch(() => [])
+            : fetchOrdersForCustomer(fbUser.uid).catch(() => []),
+          isAdmin ? fetchInventoryMovementsAdmin().catch(() => []) : Promise.resolve([]),
+          isAdmin ? fetchAllCouponsAdmin().catch(() => []) : Promise.resolve([]),
+        ]);
 
+        setCoupons(remoteCoupons);
         setState((prev) => ({
           ...prev,
           user: {
@@ -506,8 +564,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (opts?.category !== undefined) setActiveCategory(opts.category);
     if (opts?.brandId !== undefined) setActiveBrandId(opts.brandId);
     if (opts?.query !== undefined) setSearchQuery(opts.query);
-    setRoute(view);
-    if (view === 'admin') {
+    if (opts?.sort !== undefined) setShopSort(opts.sort);
+    const safeView: RouteView =
+      view === 'lookbook' || view === 'story' || view === 'size-guide' ? 'home' : view;
+    setRoute(safeView);
+    if (safeView === 'admin') {
       window.location.hash = '#/admin';
     } else if (window.location.hash === '#/admin') {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -808,6 +869,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     address,
     paymentMethod,
     discountAmount = 0,
+    couponCode,
   }) => {
     if (!state.user.isSignedIn || !auth.currentUser) {
       return { ok: false, error: 'Please sign in with Google to place your order.' };
@@ -873,6 +935,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       })),
       subtotal,
       discount: discountAmount,
+      ...(couponCode ? { couponCode } : {}),
       shipping,
       taxAmount,
       taxRatePercent: taxRate,
@@ -953,6 +1016,80 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
 
     return { ok: true, order: newOrder };
+  };
+
+  const validateCoupon: StoreContextValue['validateCoupon'] = async (rawCode, subtotal) => {
+    const code = normalizeCouponCode(rawCode);
+    if (code.length < 3) {
+      return { ok: false, error: 'Please enter a valid coupon code.' };
+    }
+    if (!auth.currentUser || !auth.currentUser.emailVerified) {
+      return { ok: false, error: 'Sign in with Google to apply a coupon code.' };
+    }
+    const coupon = await lookupCouponByCode(code);
+    if (!coupon) {
+      return { ok: false, error: `Coupon “${code}” does not exist.` };
+    }
+    if (!coupon.active) {
+      return { ok: false, error: `Coupon “${code}” is currently disabled.` };
+    }
+    if (coupon.used) {
+      return {
+        ok: false,
+        error: `Coupon “${code}” has already been redeemed once and cannot be reused.`,
+      };
+    }
+    if (coupon.minOrder > 0 && subtotal < coupon.minOrder) {
+      return {
+        ok: false,
+        error: `Add ₹${(coupon.minOrder - subtotal).toLocaleString('en-IN')} more to use ${code}.`,
+      };
+    }
+    const rawDiscount =
+      coupon.type === 'percent'
+        ? Math.round((subtotal * coupon.value) / 100)
+        : Math.round(coupon.value);
+    const discount = Math.min(subtotal, Math.max(0, rawDiscount));
+    return { ok: true, coupon, discount };
+  };
+
+  const redeemCoupon: StoreContextValue['redeemCoupon'] = async (
+    rawCode,
+    orderId,
+    customerName
+  ) => {
+    const fbUser = auth.currentUser;
+    if (!fbUser || !fbUser.emailVerified) {
+      return { ok: false, error: 'Verified sign-in required to redeem coupon.' };
+    }
+    const code = normalizeCouponCode(rawCode);
+    try {
+      await redeemCouponDoc(code, {
+        usedByUid: fbUser.uid,
+        usedByName: customerName || state.user.fullName || fbUser.displayName || 'Customer',
+        usedByEmail: fbUser.email || state.user.email || '',
+        usedOrderId: orderId,
+      });
+      setCoupons((prev) =>
+        prev.map((c) =>
+          c.code === code
+            ? {
+                ...c,
+                used: true,
+                usedByUid: fbUser.uid,
+                usedByName: customerName || state.user.fullName || 'Customer',
+                usedByEmail: fbUser.email || state.user.email || '',
+                usedOrderId: orderId,
+                usedAt: new Date().toISOString(),
+              }
+            : c
+        )
+      );
+      return { ok: true };
+    } catch (err) {
+      console.error('Coupon redeem failed:', err);
+      return { ok: false, error: 'Coupon could not be redeemed — it may have already been used.' };
+    }
   };
 
   const requestReturn = (orderId: string, productName: string, reason: string) => {
@@ -1356,6 +1493,64 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     showToast('Store settings saved.');
   };
 
+  const createCoupon: StoreContextValue['createCoupon'] = async (input) => {
+    if (!state.user.isAdmin) {
+      return { ok: false, error: 'Admin sign-in required.' };
+    }
+    const code = normalizeCouponCode(input.code);
+    if (code.length < 3) {
+      return { ok: false, error: 'Coupon code must be at least 3 letters/numbers.' };
+    }
+    if (coupons.some((c) => c.code === code)) {
+      return { ok: false, error: `Coupon “${code}” already exists.` };
+    }
+    const value = Number(input.value) || 0;
+    if (value <= 0) {
+      return { ok: false, error: 'Enter a discount value greater than 0.' };
+    }
+    if (input.type === 'percent' && value > 95) {
+      return { ok: false, error: 'Percentage discount cannot exceed 95%.' };
+    }
+    try {
+      const created = await createCouponDoc({
+        code,
+        type: input.type,
+        value,
+        minOrder: Number(input.minOrder) || 0,
+      });
+      setCoupons((prev) => [created, ...prev.filter((c) => c.code !== created.code)]);
+      showToast(`One-time coupon ${created.code} created.`);
+      return { ok: true };
+    } catch (err) {
+      console.error('Create coupon error:', err);
+      return { ok: false, error: 'Could not save coupon to cloud database.' };
+    }
+  };
+
+  const toggleCouponActive = async (code: string) => {
+    const target = coupons.find((c) => c.code === code);
+    if (!target || target.used || !state.user.isAdmin) return;
+    const next = !target.active;
+    setCoupons((prev) => prev.map((c) => (c.code === code ? { ...c, active: next } : c)));
+    try {
+      await updateCouponActiveDoc(code, next);
+      showToast(`${code} ${next ? 'activated' : 'disabled'}.`);
+    } catch {
+      showToast('Failed to update coupon status.');
+    }
+  };
+
+  const deleteCoupon = async (code: string) => {
+    if (!state.user.isAdmin) return;
+    setCoupons((prev) => prev.filter((c) => c.code !== code));
+    try {
+      await deleteCouponDoc(code);
+      showToast(`Coupon ${code} deleted.`);
+    } catch {
+      showToast('Failed to delete coupon.');
+    }
+  };
+
   const resetDemoStore = () => {
     localStorage.removeItem(STORAGE_KEY);
     setState(getInitialState());
@@ -1371,9 +1566,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         dbConnected,
         dbHasCatalog,
         reviews,
+        coupons,
         selectedProductId,
         activeCategory,
         activeBrandId,
+        shopSort,
         searchQuery,
         cartOpen,
         menuOpen,
@@ -1399,6 +1596,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setActiveInvoiceOrder,
         setActiveCategory,
         setActiveBrandId,
+        setShopSort,
         setSearchQuery,
         addRecentSearch,
         showToast,
@@ -1416,6 +1614,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         deleteAddress,
         setDefaultAddress,
         placeOrder,
+        validateCoupon,
+        redeemCoupon,
         requestReturn,
         markNotificationsRead,
         submitReview,
@@ -1436,6 +1636,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         toggleCategoryActive,
         deleteCategory,
         reorderCategory,
+        createCoupon,
+        toggleCouponActive,
+        deleteCoupon,
         updateStoreSettings,
         resetDemoStore,
       }}

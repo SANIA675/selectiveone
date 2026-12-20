@@ -29,9 +29,27 @@ export interface Category {
   iconKey: CategoryIconKey;
   active: boolean;
   order: number;
+  filters?: string[];
 }
 
-export type SizeCode = 'S' | 'M' | 'L' | 'XL' | 'XXL';
+export type SizeCode =
+  | 'S'
+  | 'M'
+  | 'L'
+  | 'XL'
+  | 'XXL'
+  | '30'
+  | '32'
+  | '34'
+  | '36'
+  | '38';
+
+export type ShopSortOption =
+  | 'default'
+  | 'new-arrivals'
+  | 'best-sellers'
+  | 'price-asc'
+  | 'price-desc';
 
 export type OrderStatus =
   | 'Payment Pending'
@@ -82,14 +100,31 @@ export interface Product {
   gsm?: string;
   fit: string;
   fabric: string;
+  fabricTag?: string;
   care: string;
   sku: string;
   featured: boolean;
   newArrival: boolean;
+  bestSeller?: boolean;
   active: boolean;
   onRail: boolean;
   railOrder: number;
   variants: ProductVariant[];
+}
+
+export interface Coupon {
+  code: string;
+  type: 'percent' | 'flat';
+  value: number;
+  minOrder: number;
+  active: boolean;
+  used: boolean;
+  usedByUid?: string;
+  usedByName?: string;
+  usedByEmail?: string;
+  usedOrderId?: string;
+  usedAt?: string;
+  createdAt: string;
 }
 
 export interface CartItem {
@@ -152,6 +187,7 @@ export interface Order {
   items: OrderItem[];
   subtotal: number;
   discount: number;
+  couponCode?: string;
   shipping: number;
   taxAmount: number;
   taxRatePercent: number;

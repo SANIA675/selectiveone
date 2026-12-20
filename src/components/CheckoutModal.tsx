@@ -23,6 +23,8 @@ export const CheckoutModal: React.FC = () => {
     addresses,
     saveAddress,
     placeOrder,
+    validateCoupon,
+    redeemCoupon,
     signInWithGoogle,
     setActiveInvoiceOrder,
     navigate,
@@ -43,6 +45,13 @@ export const CheckoutModal: React.FC = () => {
   const [locStatus, setLocStatus] = useState<string>('');
   const [promoCode, setPromoCode] = useState('');
   const [discountApplied, setDiscountApplied] = useState(0);
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string;
+    type: 'percent' | 'flat';
+    value: number;
+  } | null>(null);
+  const [promoLoading, setPromoLoading] = useState(false);
+  const [promoFeedback, setPromoFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<Order['paymentMethod']>('Razorpay UPI');
   const [error, setError] = useState('');
   const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
@@ -82,6 +91,7 @@ export const CheckoutModal: React.FC = () => {
   const handleClose = () => {
     setCheckoutOpen(false);
     setError('');
+    setPromoFeedback(null);
     setStep(1);
     setPlacedOrder(null);
   };
@@ -122,18 +132,63 @@ export const CheckoutModal: React.FC = () => {
     setStep(2);
   };
 
-  const applyPromo = () => {
-    if (promoCode.trim().toUpperCase() === 'SELECTIVE10') {
-      setDiscountApplied(Math.round(cartSubtotal * 0.1));
-      setError('');
-    } else {
-      setError('Try code SELECTIVE10 for 10% off your order.');
+  const applyPromo = async () => {
+    const raw = promoCode.trim();
+    if (!raw) {
+      setPromoFeedback({ kind: 'err', text: 'Enter your one-time coupon code.' });
+      return;
+    }
+    setPromoLoading(true);
+    setPromoFeedback(null);
+    setError('');
+    try {
+      const res = await validateCoupon(raw, cartSubtotal);
+      if (!res.ok || !res.coupon || res.discount === undefined) {
+        setAppliedCoupon(null);
+        setDiscountApplied(0);
+        setPromoFeedback({ kind: 'err', text: res.error || 'Invalid coupon code.' });
+        return;
+      }
+      setAppliedCoupon({
+        code: res.coupon.code,
+        type: res.coupon.type,
+        value: res.coupon.value,
+      });
+      setDiscountApplied(res.discount);
+      setPromoCode(res.coupon.code);
+      setPromoFeedback({
+        kind: 'ok',
+        text: `${res.coupon.code} applied · You save ${formatINR(res.discount)} (single-use)`,
+      });
+    } finally {
+      setPromoLoading(false);
     }
   };
 
-  const handlePay = () => {
+  const removePromo = () => {
+    setAppliedCoupon(null);
+    setDiscountApplied(0);
+    setPromoCode('');
+    setPromoFeedback(null);
+  };
+
+  const handlePay = async () => {
     setProcessing(true);
     setError('');
+
+    // Re-verify one-time coupon right before placing order
+    if (appliedCoupon) {
+      const recheck = await validateCoupon(appliedCoupon.code, cartSubtotal);
+      if (!recheck.ok || !recheck.coupon) {
+        setProcessing(false);
+        setAppliedCoupon(null);
+        setDiscountApplied(0);
+        setError(recheck.error || 'This coupon is no longer available.');
+        setStep(2);
+        return;
+      }
+    }
+
     const savedAddress: Address = saveAddress({
       fullName: fullName.trim(),
       mobile: mobile.trim(),
@@ -148,20 +203,32 @@ export const CheckoutModal: React.FC = () => {
       isDefault: true,
     });
 
-    window.setTimeout(() => {
+    const usedCouponCode = appliedCoupon?.code;
+    const usedDiscount = discountApplied;
+
+    window.setTimeout(async () => {
       const result = placeOrder({
         address: savedAddress,
         paymentMethod,
-        discountAmount: discountApplied,
+        discountAmount: usedDiscount,
+        couponCode: usedCouponCode,
       });
-      setProcessing(false);
       if (!result.ok || !result.order) {
+        setProcessing(false);
         setError(result.error || 'Order could not be completed.');
         return;
       }
+      if (usedCouponCode) {
+        await redeemCoupon(usedCouponCode, result.order.id, savedAddress.fullName);
+        setAppliedCoupon(null);
+        setDiscountApplied(0);
+        setPromoCode('');
+        setPromoFeedback(null);
+      }
+      setProcessing(false);
       setPlacedOrder(result.order);
       setStep(4);
-    }, 650);
+    }, 450);
   };
 
   return (
@@ -413,20 +480,51 @@ export const CheckoutModal: React.FC = () => {
                 ))}
               </div>
 
-              <div className="flex gap-2">
-                <input
-                  value={promoCode}
-                  onChange={(e) => setPromoCode(e.target.value)}
-                  placeholder="Promo code (try SELECTIVE10)"
-                  className="flex-1 h-10 px-3.5 rounded-xl bg-white/70 border border-border-warm text-[13px] text-ink focus:outline-none focus:border-ink"
-                />
-                <button
-                  type="button"
-                  onClick={applyPromo}
-                  className="h-10 px-4 rounded-xl border border-ink text-[11px] font-semibold uppercase tracking-[0.14em] text-ink hover:bg-ink hover:text-ivory"
-                >
-                  Apply
-                </button>
+              <div className="space-y-2">
+                {appliedCoupon ? (
+                  <div className="h-11 px-3.5 rounded-xl bg-[#ECFDF5] border border-[#128C4A]/30 flex items-center justify-between text-[12.5px]">
+                    <span className="font-semibold text-[#128C4A]">
+                      Coupon {appliedCoupon.code} applied (
+                      {appliedCoupon.type === 'percent'
+                        ? `${appliedCoupon.value}% OFF`
+                        : `${formatINR(appliedCoupon.value)} OFF`}
+                      ) · One-Time Use
+                    </span>
+                    <button
+                      type="button"
+                      onClick={removePromo}
+                      className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#991B1B] hover:underline"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex gap-2">
+                    <input
+                      value={promoCode}
+                      onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+                      placeholder="Enter one-time coupon code"
+                      className="flex-1 h-10 px-3.5 rounded-xl bg-white/70 border border-border-warm text-[13px] uppercase text-ink focus:outline-none focus:border-ink"
+                    />
+                    <button
+                      type="button"
+                      disabled={promoLoading}
+                      onClick={() => void applyPromo()}
+                      className="h-10 px-4 rounded-xl border border-ink text-[11px] font-semibold uppercase tracking-[0.14em] text-ink hover:bg-ink hover:text-ivory disabled:opacity-50"
+                    >
+                      {promoLoading ? 'Checking…' : 'Apply'}
+                    </button>
+                  </div>
+                )}
+                {promoFeedback && (
+                  <p
+                    className={`text-[12px] font-medium ${
+                      promoFeedback.kind === 'ok' ? 'text-[#128C4A]' : 'text-[#991B1B]'
+                    }`}
+                  >
+                    {promoFeedback.text}
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5 text-[13.5px] tabular-nums bg-beige p-4 rounded-xl border border-border-warm/70">
@@ -435,8 +533,8 @@ export const CheckoutModal: React.FC = () => {
                   <span>{formatINR(cartSubtotal)}</span>
                 </div>
                 {discountApplied > 0 && (
-                  <div className="flex justify-between text-bronze font-medium">
-                    <span>Promo (SELECTIVE10)</span>
+                  <div className="flex justify-between text-[#128C4A] font-semibold">
+                    <span>Coupon ({appliedCoupon?.code || 'PROMO'})</span>
                     <span>-{formatINR(discountApplied)}</span>
                   </div>
                 )}

@@ -50,18 +50,26 @@ export const Footer: React.FC = () => {
           </p>
           <ul className="space-y-2 text-[13px] text-ink/80">
             <li>
-              <button type="button" onClick={() => navigate('size-guide')} className="hover:text-bronze">
-                Size Guide
+              <button
+                type="button"
+                onClick={() => navigate('shop', { category: 'all', brandId: 'all', sort: 'new-arrivals' })}
+                className="hover:text-bronze"
+              >
+                New Arrivals
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                onClick={() => navigate('shop', { category: 'all', brandId: 'all', sort: 'best-sellers' })}
+                className="hover:text-bronze"
+              >
+                Best Sellers
               </button>
             </li>
             <li>
               <button type="button" onClick={() => navigate('account')} className="hover:text-bronze">
                 Track Order
-              </button>
-            </li>
-            <li>
-              <button type="button" onClick={() => navigate('story')} className="hover:text-bronze">
-                About &amp; Authenticity
               </button>
             </li>
             {isVerifiedAdmin && (
